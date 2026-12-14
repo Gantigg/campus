@@ -7,3 +7,5 @@ psycopg2-binary==2.9.13
 gunicorn
 whitenoise
 dj-database-url
+django-cloudinary-storage==0.3.0
+django-anymail[resend]==15.3

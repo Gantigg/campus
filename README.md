@@ -24,9 +24,22 @@ Flutter болон Python суулгасан байна.
 3. Өөр компьютер/утаснаас холбохдоо Flutter-ийг `--dart-define=API_BASE_URL=http://<backend-ийн-LAN-IP>:8000/api`-тай ажиллуулж, Django-ийн `ALLOWED_HOSTS` орчинд backend-ийн IP-г нэмнэ.
 4. iOS: `ios/Runner/Info.plist` дотор `NSPhotoLibraryUsageDescription` байна.
 
+## Render дээр үнэгүй туршиж байрлуулах
+
+Үндсэн repository-ийн root дахь `render.yaml`-ийг ашиглан Render Dashboard дээр **New → Blueprint** сонгоод `Gantigg/campus` repository, `main` branch-ийг холбоно. Blueprint нь Flutter Web static site болон Django API үүсгэнэ. Утаснаас static site-ийн `onrender.com` холбоосыг нээнэ.
+
+Үнэгүй үйлчилгээний өгөгдөл хадгалалт:
+
+- Render Free web service 15 минут хүсэлтгүй үед унтарч, дараагийн хүсэлт дээр дахин асахад ойролцоогоор нэг минут зарцуулж болно.
+- Render Free Postgres 30 хоногийн дараа дуусдаг тул энэ тохиргоо гаднын Neon Free Postgres ашиглана. Neon-оос PostgreSQL connection string авч Render Blueprint-ийн `DATABASE_URL` хувьсагчид оруулна.
+- Render Free service-ийн локал диск түр байдаг тул зураг хадгалахад Cloudinary Free ашиглана. Cloudinary-ийн `CLOUDINARY_URL`-ийг Render-ийн тохиргоонд оруулна.
+- Бүртгэлийн баталгаажуулах имэйл явуулахад Resend API түлхүүр болон Resend-д баталгаажуулсан sender хаяг хэрэгтэй. Үнэгүй багц өдөрт 100 хүртэл имэйл илгээдэг. `RESEND_API_KEY` ба `DEFAULT_FROM_EMAIL`-ийг Render-ийн нууц environment variables-д оруулна. API түлхүүрийг GitHub-д бүү commit хий.
+
+Blueprint тохируулах үед `DATABASE_URL`, `CLOUDINARY_URL`, `RESEND_API_KEY`, `DEFAULT_FROM_EMAIL`-ийг бөглөж, deployment log-д build/start амжилттай болсныг шалгана. Үнэгүй хувилбар туршилт, жижиг хэрэглээнд зориулагдсан; Render-ийн 15 минутын унтралт, Neon/Cloudinary/Resend-ийн үнэгүй хэрэглээний хязгаарыг тооцоолно.
+
 ## Өгөгдөл ба API
 
-Зар, самбарын нийтлэл, профайлын зураг болон чат Django backend-д хадгалагдана. Зурагнууд `backend/media/` хавтаст хадгалагддаг; локал `runserver`-ээр тэдгээрийг үзүүлэхийн тулд дээрх `DEBUG=true` тохиргоотой асаана.
+Зар, самбарын нийтлэл, профайлын зураг болон чат Django backend-д хадгалагдана. Локал хөгжүүлэлтийн үед зураг `backend/media/` хавтаст байна; production орчинд `CLOUDINARY_URL` тохируулсан бол Cloudinary-д хадгалагдана.
 
 - `GET/POST /api/items/`
 - `DELETE /api/items/<id>/`

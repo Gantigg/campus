@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: campus-hub-api
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    startCommand: python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.4
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
+
+  - type: web
+    name: campus-hub-web
+    runtime: static
+    buildCommand: bash render_build.sh
+    staticPublishPath: build/web
+    envVars:
+      - key: API_HOST
+        fromService:
+          type: web
+          name: campus-hub-api
+          property: host
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
