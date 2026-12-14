@@ -15,4 +15,4 @@ export CI=true
 flutter config --no-analytics
 flutter pub get
 flutter build web --release \
-  --dart-define="API_BASE_URL=https://${API_HOST}/api"
+  --dart-define="API_BASE_URL=https://${API_HOST}.onrender.com/api"
