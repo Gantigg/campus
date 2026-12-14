@@ -25,6 +25,7 @@ from .models import (
     Post,
     PostComment,
     PostLike,
+    Suggestion,
 )
 from .serializers import (
     ChatMessageSerializer,
@@ -33,6 +34,7 @@ from .serializers import (
     NotificationSerializer,
     PostSerializer,
     PostCommentSerializer,
+    SuggestionSerializer,
 )
 
 User = get_user_model()
@@ -214,6 +216,20 @@ class PostViewSet(
             PostCommentSerializer(comment).data,
             status=status.HTTP_201_CREATED,
         )
+
+
+class SuggestionViewSet(
+    mixins.CreateModelMixin,
+    mixins.ListModelMixin,
+    viewsets.GenericViewSet,
+):
+    queryset = Suggestion.objects.all()
+    serializer_class = SuggestionSerializer
+
+    def get_permissions(self):
+        if self.action == 'create':
+            return [IsAuthenticated()]
+        return [AllowAny()]
 
 
 class ChatMessageViewSet(

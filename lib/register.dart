@@ -102,6 +102,7 @@ class _SchoolRegisterScreenState extends State<SchoolRegisterScreen>
 
   Future<void> _register() async {
     if (isLoading) return;
+    FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) {
       _snailMascotKey.currentState?.showRegistrationReaction(success: false);
       return;
@@ -125,17 +126,40 @@ class _SchoolRegisterScreenState extends State<SchoolRegisterScreen>
         phoneNumber: phoneController.text.trim(),
         email: emailController.text.trim(),
         password: passwordController.text,
+        confirmPassword: confirmPasswordController.text,
         course: selectedCourse!,
         department: department,
       );
       if (!mounted) return;
       _snailMascotKey.currentState?.showRegistrationReaction(success: true);
-      _showMessage('Амжилттай бүртгэгдлээ. Одоо нэвтэрнэ үү.');
-      Navigator.pop(context);
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => EmailVerificationScreen(
+            email: emailController.text.trim().toLowerCase(),
+          ),
+        ),
+      );
     } on ApiException catch (error) {
-      if (mounted) _showMessage(error.message);
-    } on Exception catch (error) {
-      if (mounted) _showMessage('Сервертэй холбогдож чадсангүй: $error');
+      if (!mounted) return;
+      _snailMascotKey.currentState?.showRegistrationReaction(success: false);
+      if (error.message.startsWith(
+        'Баталгаажуулах имэйл илгээж чадсангүй.',
+      )) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => EmailVerificationScreen(
+              email: emailController.text.trim().toLowerCase(),
+              initialDeliveryFailed: true,
+            ),
+          ),
+        );
+        return;
+      }
+      _showMessage(error.message);
+    } on Exception {
+      if (!mounted) return;
+      _snailMascotKey.currentState?.showRegistrationReaction(success: false);
+      _showMessage('Сервертэй холбогдож чадсангүй. Интернетээ шалгана уу.');
     } finally {
       if (mounted) setState(() => isLoading = false);
     }
@@ -151,14 +175,17 @@ class _SchoolRegisterScreenState extends State<SchoolRegisterScreen>
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: wine3,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
-    );
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: wine3,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+      );
   }
 
   @override
@@ -327,18 +354,20 @@ class _SchoolRegisterScreenState extends State<SchoolRegisterScreen>
 
                                               const SizedBox(height: 20),
 
-                                              // ОЮУТНЫ КОД
                                               _buildTextField(
                                                 label: 'Оюутны код',
-                                                hint: 'Жишээ: sw24d000',
+                                                hint: 'Жишээ: is24d002',
                                                 icon: Icons.badge_outlined,
                                                 controller:
                                                     studentCodeController,
                                                 keyboardType:
                                                     TextInputType.text,
+                                                textCapitalization:
+                                                    TextCapitalization
+                                                        .characters,
                                                 inputFormatters: [
                                                   LengthLimitingTextInputFormatter(
-                                                    10,
+                                                    8,
                                                   ),
                                                   FilteringTextInputFormatter
                                                       .allow(
@@ -352,9 +381,9 @@ class _SchoolRegisterScreenState extends State<SchoolRegisterScreen>
                                                   }
 
                                                   if (!RegExp(
-                                                    r'^[a-zA-Z0-9]{1,10}$',
+                                                    r'^[a-zA-Z]{2}[0-9]{2}[a-zA-Z][0-9]{3}$',
                                                   ).hasMatch(value.trim())) {
-                                                    return '10 хүртэл англи үсэг, тоо оруулна уу';
+                                                    return 'is24d002 маягтаар оруулна уу';
                                                   }
 
                                                   return null;
@@ -377,6 +406,17 @@ class _SchoolRegisterScreenState extends State<SchoolRegisterScreen>
                                                     8,
                                                   ),
                                                 ],
+                                                validator: (value) {
+                                                  if (value == null ||
+                                                      value.trim().isEmpty) {
+                                                    return 'Утасны дугаараа оруулна уу';
+                                                  }
+                                                  if (!RegExp(r'^[0-9]{8}$')
+                                                      .hasMatch(value.trim())) {
+                                                    return 'Утасны дугаар 8 тоотой байх ёстой';
+                                                  }
+                                                  return null;
+                                                },
                                               ),
 
                                               const SizedBox(height: 20),
@@ -473,7 +513,6 @@ class _SchoolRegisterScreenState extends State<SchoolRegisterScreen>
 
                                               const SizedBox(height: 20),
 
-                                              // НУУЦ ҮГ
                                               _buildTextField(
                                                 label: 'Нууц үг',
                                                 hint:
@@ -506,7 +545,6 @@ class _SchoolRegisterScreenState extends State<SchoolRegisterScreen>
                                               ),
                                               const SizedBox(height: 20),
 
-                                              // НУУЦ ҮГ ДАВТАХ
                                               _buildTextField(
                                                 label: 'Нууц үг давтах',
                                                 hint:
@@ -654,6 +692,7 @@ class _SchoolRegisterScreenState extends State<SchoolRegisterScreen>
     required IconData icon,
     required TextEditingController controller,
     TextInputType keyboardType = TextInputType.text,
+    TextCapitalization textCapitalization = TextCapitalization.none,
     bool isPassword = false,
     bool obscureText = false,
     VoidCallback? onTogglePassword,
@@ -676,6 +715,7 @@ class _SchoolRegisterScreenState extends State<SchoolRegisterScreen>
           controller: controller,
           onChanged: (_) => _validateOnChange(),
           keyboardType: keyboardType,
+          textCapitalization: textCapitalization,
           obscureText: obscureText,
           inputFormatters: inputFormatters,
           autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -874,6 +914,225 @@ class _SchoolRegisterScreenState extends State<SchoolRegisterScreen>
                   ),
                 ],
               ),
+      ),
+    );
+  }
+}
+
+class EmailVerificationScreen extends StatefulWidget {
+  const EmailVerificationScreen({
+    super.key,
+    required this.email,
+    this.initialDeliveryFailed = false,
+  });
+
+  final String email;
+  final bool initialDeliveryFailed;
+
+  @override
+  State<EmailVerificationScreen> createState() =>
+      _EmailVerificationScreenState();
+}
+
+class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
+  final _codeController = TextEditingController();
+  bool _isVerifying = false;
+  bool _isResending = false;
+  late bool _deliveryFailed;
+
+  @override
+  void initState() {
+    super.initState();
+    _deliveryFailed = widget.initialDeliveryFailed;
+  }
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    super.dispose();
+  }
+
+  void _showMessage(String message, {bool isError = true}) {
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: isError ? Color(0xFF541D30) : Color(0xFF8D1538),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+      );
+  }
+
+  Future<void> _verify() async {
+    final code = _codeController.text.trim();
+    if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
+      _showMessage('Баталгаажуулах код 6 тооноос бүрдэнэ.');
+      return;
+    }
+    setState(() => _isVerifying = true);
+    try {
+      await app.verifyEmail(email: widget.email, code: code);
+      if (!mounted) return;
+      _showMessage('Имэйл амжилттай баталгаажлаа.', isError: false);
+      Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message);
+    } on Exception {
+      if (mounted) {
+        _showMessage('Сервертэй холбогдож чадсангүй.');
+      }
+    } finally {
+      if (mounted) setState(() => _isVerifying = false);
+    }
+  }
+
+  Future<void> _resend() async {
+    setState(() => _isResending = true);
+    try {
+      await app.resendVerificationEmail(email: widget.email);
+      if (mounted) {
+        setState(() => _deliveryFailed = false);
+        _showMessage('Шинэ баталгаажуулах код илгээлээ.', isError: false);
+      }
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message);
+    } on Exception {
+      if (mounted) {
+        _showMessage(
+          'Код илгээж чадсангүй. Серверийн Gmail тохиргоог шалгана уу.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isResending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Color(0xFFFBE9EE),
+      appBar: AppBar(
+        backgroundColor: Color(0xFFFBE9EE),
+        elevation: 0,
+        leading: IconButton(
+          onPressed: () => Navigator.of(context)
+              .pushNamedAndRemoveUntil('/login', (_) => false),
+          icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF35131E)),
+        ),
+      ),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0xFF8D1538).withValues(alpha: 0.12),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.mark_email_read_outlined,
+                    color: Color(0xFF8D1538),
+                    size: 54,
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Имэйлээ баталгаажуулна уу',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Color(0xFF35131E),
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _deliveryFailed
+                        ? 'Эхний код илгээгдсэнгүй. Имэйл тохиргоог зассаны дараа дахин илгээнэ үү.'
+                        : '${widget.email} хаяг руу 6 оронтой код илгээлээ.',
+                    textAlign: TextAlign.center,
+                    style:
+                        const TextStyle(color: Color(0xFFA34C68), height: 1.4),
+                  ),
+                  const SizedBox(height: 24),
+                  TextField(
+                    key: const ValueKey('email-verification-code'),
+                    controller: _codeController,
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    maxLength: 6,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(6),
+                    ],
+                    decoration: InputDecoration(
+                      counterText: '',
+                      hintText: '000000',
+                      filled: true,
+                      fillColor: Color(0xFFFBE9EE),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: FilledButton(
+                      onPressed: _isVerifying ? null : _verify,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Color(0xFF8D1538),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      child: _isVerifying
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'БАТАЛГААЖУУЛАХ',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _isResending ? null : _resend,
+                    child: _isResending
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Код дахин илгээх'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

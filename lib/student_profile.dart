@@ -11,8 +11,12 @@ class StudentProfilePage extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: app,
         builder: (context, _) {
-          final items = app.items.where((item) => item.owner == user).toList();
-          final posts = app.posts.where((post) => post.author == user).toList();
+          final items = app.items
+              .where(
+                  (item) => item.owner != null && item.owner!.code == user.code)
+              .toList();
+          final posts =
+              app.posts.where((post) => post.author.code == user.code).toList();
           final hasStudentCode = !user.code.startsWith('remote-');
           final canMessage = hasStudentCode && user.code != app.me?.code;
 
@@ -21,7 +25,8 @@ class StudentProfilePage extends StatelessWidget {
             body: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                Container(
+                SnowfallBanner(
+                  margin: EdgeInsets.zero,
                   padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(

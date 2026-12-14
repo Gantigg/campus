@@ -1,14 +1,25 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import 'login.dart';
+import 'register.dart';
+
 import 'package:liquid_bottom_nav_bar/liquid_bottom_nav_bar.dart';
 import 'chat_page.dart' as direct_chat;
+import 'forget_password.dart';
 import 'models.dart';
 import 'notifications.dart';
-import 'nevtreh.dart';
 import 'nuur.dart';
 import 'zar_chat.dart';
 import 'profile.dart';
+
+const kInk = Color(0xFF35131E);
+const kDeep = Color(0xFF541D30);
+const kDark = Color(0xFF70263F);
+const kPri = Color(0xFF8D1538);
+const kAcc = Color(0xFFA34C68);
+const kSoft = Color(0xFFFBE9EE);
 
 void main() => runApp(const CampusApp());
 
@@ -20,6 +31,11 @@ class CampusApp extends StatelessWidget {
         builder: (_, isDarkMode, __) => MaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'Campus Hub',
+          routes: {
+            '/login': (_) => const SchoolLoginScreen(),
+            '/register': (_) => const SchoolRegisterScreen(),
+            '/forgot-password': (_) => const ForgotPasswordScreen(),
+          },
           themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
           theme: ThemeData(
             useMaterial3: true,
@@ -408,7 +424,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             foregroundColor: Colors.white,
             onPressed: () => addItemSheet(context),
             icon: const Icon(Icons.add),
-            label: const Text('Зар нэмэх')),
+            label: const Text('Зар нэмэх'),
+          ),
         2 => FloatingActionButton.extended(
             backgroundColor: kAcc,
             foregroundColor: Colors.white,
@@ -417,7 +434,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             label: const Text('Нийтлэх'),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(22),
-            )),
+            ),
+          ),
         _ => null,
       },
       bottomNavigationBar: ListenableBuilder(

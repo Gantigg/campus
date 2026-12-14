@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lottie/lottie.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_service.dart';
 
@@ -78,10 +79,11 @@ class SnowfallBanner extends StatelessWidget {
           Positioned.fill(
             child: IgnorePointer(
               child: FractionallySizedBox(
-                widthFactor: 0.78,
-                heightFactor: 0.78,
+                widthFactor: 0.9,
+                heightFactor: 0.9,
                 child: Opacity(
-                  opacity: 0.58,
+                  key: const ValueKey('snowfall-banner-lottie'),
+                  opacity: 0.28,
                   child: Lottie.asset(
                     'assets/Let it snow.json',
                     fit: BoxFit.contain,
@@ -239,8 +241,9 @@ class Suggestion {
 }
 
 class Job {
-  final String emoji, title, company, pay, category;
-  const Job(this.emoji, this.title, this.company, this.pay, this.category);
+  final String id, emoji, title, company, pay, category;
+  const Job(
+      this.id, this.emoji, this.title, this.company, this.pay, this.category);
 }
 
 class Msg {
@@ -302,6 +305,7 @@ const campusTips = [
 ];
 const jobs = [
   Job(
+    'web-developer-internship',
     'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=800&q=80',
     'Вэб хөгжүүлэгчийн дадлага',
     'Мандах Софт',
@@ -309,6 +313,7 @@ const jobs = [
     'Дадлага',
   ),
   Job(
+    'part-time-tutor',
     'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=800&q=80',
     'Хагас цагийн сургалтын туслах',
     'Номын сан',
@@ -316,6 +321,7 @@ const jobs = [
     'Цагийн ажил',
   ),
   Job(
+    'content-smm',
     'https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=800&q=80',
     'Контент бичигч / SMM',
     'Кафе Ч',
@@ -338,12 +344,20 @@ class AppState extends ChangeNotifier {
   final users = <String, User>{};
   final items = <Item>[], posts = <Post>[], sug = <Suggestion>[];
   final favs = <Item>{};
-  final saved = <int>{};
-  final joinedClubs = <String>{};
+  final saved = <String>{};
   final chats = <String, List<Msg>>{};
   final chatThreads = <ChatThread>[];
   final notifications = <AppNotification>[];
   final studentSearchResults = <User>[];
+  bool suggestionsLoading = false;
+  bool suggestionsLoaded = false;
+  bool suggestionsSubmitting = false;
+  String? suggestionsError;
+  bool savedJobsLoading = false;
+  bool savedJobsLoaded = false;
+  String? savedJobsError;
+  Future<void> _savedJobsWriteQueue = Future<void>.value();
+  final _clubApplicationRequests = <String>{};
   final _likingPostIds = <int>{};
   final _loadingMessageCodes = <String>{};
   User? me;
@@ -394,10 +408,6 @@ class AppState extends ChangeNotifier {
     for (final u in [a, t, n, d]) {
       users[u.code] = u;
     }
-    sug.addAll([
-      Suggestion('Сургуулийн энд тэнд битгий юм наагаад бай', 34),
-      Suggestion('Шалгалтын хувиараа сунгая', 21),
-    ]);
   }
 
   Future<void> loadItems({bool force = false}) async {
@@ -441,6 +451,129 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<void> loadSuggestions({bool force = false}) async {
+    if (suggestionsLoading || (suggestionsLoaded && !force)) return;
+    suggestionsLoading = true;
+    suggestionsError = null;
+    notifyListeners();
+    try {
+      final data = await _api.fetchSuggestions();
+      sug
+        ..clear()
+        ..addAll(data.map(_suggestionFromApi));
+      suggestionsLoaded = true;
+    } on Exception catch (error) {
+      suggestionsError = error.toString();
+    } finally {
+      suggestionsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadSavedJobs({bool force = false}) async {
+    final studentCode = me?.code;
+    if (studentCode == null ||
+        savedJobsLoading ||
+        (savedJobsLoaded && !force)) {
+      return;
+    }
+
+    savedJobsLoading = true;
+    savedJobsError = null;
+    notifyListeners();
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final storedIds =
+          preferences.getStringList('saved_job_ads_$studentCode') ??
+              const <String>[];
+      final knownIds = jobs.map((job) => job.id).toSet();
+      if (me?.code == studentCode) {
+        saved
+          ..clear()
+          ..addAll(storedIds.where(knownIds.contains));
+        savedJobsLoaded = true;
+      }
+    } on Exception catch (error) {
+      if (me?.code == studentCode) savedJobsError = error.toString();
+    } finally {
+      if (me?.code == studentCode) {
+        savedJobsLoading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> setJobSaved(String jobId, bool isSaved) {
+    final studentCode = me?.code;
+    if (studentCode == null) {
+      throw const ApiException('Зар хадгалахын тулд нэвтэрнэ үү.');
+    }
+    if (!jobs.any((job) => job.id == jobId)) {
+      throw const ApiException('Хадгалах ажлын зар олдсонгүй.');
+    }
+
+    final operation = _savedJobsWriteQueue.then((_) async {
+      final preferences = await SharedPreferences.getInstance();
+      final key = 'saved_job_ads_$studentCode';
+      final storedIds =
+          (preferences.getStringList(key) ?? const <String>[]).toSet();
+      if (isSaved) {
+        storedIds.add(jobId);
+      } else {
+        storedIds.remove(jobId);
+      }
+      final savedIds = storedIds.toList()..sort();
+      if (!await preferences.setStringList(key, savedIds)) {
+        throw const ApiException('Ажлын зарын хадгалалтыг бичиж чадсангүй.');
+      }
+
+      if (me?.code == studentCode) {
+        if (isSaved) {
+          saved.add(jobId);
+        } else {
+          saved.remove(jobId);
+        }
+        savedJobsLoaded = true;
+        savedJobsError = null;
+        notifyListeners();
+      }
+    });
+    _savedJobsWriteQueue = operation.catchError((Object _) {});
+    return operation;
+  }
+
+  Future<void> submitSuggestion(String text) async {
+    if (me == null) {
+      throw const ApiException('Санал илгээхийн тулд нэвтэрнэ үү.');
+    }
+    final trimmedText = text.trim();
+    if (trimmedText.isEmpty) {
+      throw const ApiException('Саналаа бичнэ үү.');
+    }
+    if (suggestionsSubmitting) {
+      throw const ApiException('Санал хадгалж байна. Түр хүлээнэ үү.');
+    }
+
+    suggestionsSubmitting = true;
+    notifyListeners();
+    try {
+      final data = await _api.createSuggestion(trimmedText);
+      sug.insert(0, _suggestionFromApi(data));
+      suggestionsLoaded = true;
+    } finally {
+      suggestionsSubmitting = false;
+      notifyListeners();
+    }
+  }
+
+  Suggestion _suggestionFromApi(Map<String, dynamic> data) {
+    final text = data['text'];
+    if (text is! String || text.trim().isEmpty) {
+      throw const ApiException('Саналын текст хоосон эсвэл буруу байна.');
+    }
+    return Suggestion(text, data['votes'] as int? ?? 0);
+  }
+
   Future<Post> createPost({
     required String text,
     required String category,
@@ -455,6 +588,7 @@ class AppState extends ChangeNotifier {
       image: image,
     );
     final post = _postFromApi(data);
+    post.img = image;
     posts.insert(0, post);
     postsLoaded = true;
     notifyListeners();
@@ -488,6 +622,7 @@ class AppState extends ChangeNotifier {
     final course = data['course'] as String? ?? '';
     final year =
         int.tryParse(RegExp(r'\d+').firstMatch(course)?.group(0) ?? '') ?? 1;
+    final authorImage = data['author_image'] as String?;
     User author;
     if (me != null && me!.code == code) {
       author = me!;
@@ -499,7 +634,8 @@ class AppState extends ChangeNotifier {
       author
         ..name = name
         ..faculty = department
-        ..year = year;
+        ..year = year
+        ..imageUrl = authorImage ?? author.imageUrl;
     }
 
     final image = data['image'] as String?;
@@ -865,6 +1001,7 @@ class AppState extends ChangeNotifier {
         int.tryParse(RegExp(r'\d+').firstMatch(ownerCourse)?.group(0) ?? '') ??
             1;
     User owner;
+    final ownerImage = data['owner_image'] as String?;
     if (me != null && (ownerCode == me!.code || ownerName == me!.name)) {
       owner = me!;
     } else {
@@ -876,7 +1013,8 @@ class AppState extends ChangeNotifier {
       owner
         ..name = ownerName
         ..faculty = ownerDepartment
-        ..year = ownerYear;
+        ..year = ownerYear
+        ..imageUrl = ownerImage ?? owner.imageUrl;
     }
     final categoryName = data['category_name'] as String? ?? '';
     final category = ItemCategory.values.firstWhere(
@@ -962,6 +1100,7 @@ class AppState extends ChangeNotifier {
     required String phoneNumber,
     required String email,
     required String password,
+    required String confirmPassword,
     required String course,
     required String department,
   }) {
@@ -972,9 +1111,21 @@ class AppState extends ChangeNotifier {
       phoneNumber: phoneNumber,
       email: email,
       password: password,
+      confirmPassword: confirmPassword,
       course: course,
       department: department,
     );
+  }
+
+  Future<void> verifyEmail({
+    required String email,
+    required String code,
+  }) {
+    return _api.verifyEmail(email: email, code: code);
+  }
+
+  Future<void> resendVerificationEmail({required String email}) {
+    return _api.resendVerificationEmail(email: email);
   }
 
   Future<List<Map<String, dynamic>>> fetchMyTuitionBalances() {
@@ -987,12 +1138,37 @@ class AppState extends ChangeNotifier {
   Future<Map<String, String>> fetchSchoolInfo(String question) =>
       _api.fetchSchoolInfo(question);
 
+  bool hasClubApplication(String clubId) {
+    final studentCode = me?.code;
+    return studentCode != null &&
+        _clubApplicationRequests.contains('$studentCode::$clubId');
+  }
+
+  bool submitClubApplication(String clubId) {
+    final studentCode = me?.code;
+    if (studentCode == null) {
+      throw const ApiException('Клубт бүртгүүлэхийн тулд нэвтэрнэ үү.');
+    }
+    final submitted = _clubApplicationRequests.add('$studentCode::$clubId');
+    if (submitted) notifyListeners();
+    return submitted;
+  }
+
   void logout() {
     _api.clearSession();
     me = null;
     items.clear();
     posts.clear();
     favs.clear();
+    saved.clear();
+    savedJobsLoaded = false;
+    savedJobsError = null;
+    savedJobsLoading = false;
+    _clubApplicationRequests.clear();
+    sug.clear();
+    suggestionsSubmitting = false;
+    suggestionsLoaded = false;
+    suggestionsError = null;
     itemsLoaded = false;
     postsLoaded = false;
     itemsError = null;

@@ -10,6 +10,7 @@ from .models import (
     Notification,
     Post,
     PostComment,
+    Suggestion,
 )
 
 User = get_user_model()
@@ -33,6 +34,7 @@ class ItemSerializer(serializers.ModelSerializer):
     owner_code = serializers.SerializerMethodField()
     owner_department = serializers.SerializerMethodField()
     owner_course = serializers.SerializerMethodField()
+    owner_image = serializers.SerializerMethodField()
     is_favorite = serializers.SerializerMethodField()
 
     class Meta:
@@ -71,6 +73,14 @@ class ItemSerializer(serializers.ModelSerializer):
         profile = self._owner_profile(item)
         return profile.course if profile else ''
 
+    def get_owner_image(self, item):
+        profile = self._owner_profile(item)
+        if profile is None or not profile.image:
+            return None
+        image_url = profile.image.url
+        request = self.context.get('request')
+        return request.build_absolute_uri(image_url) if request else image_url
+
     def get_is_favorite(self, item):
         request = self.context.get('request')
         if request is None or not request.user.is_authenticated:
@@ -98,6 +108,7 @@ class PostCommentSerializer(serializers.ModelSerializer):
 class PostSerializer(serializers.ModelSerializer):
     author_name = serializers.SerializerMethodField()
     author_code = serializers.SerializerMethodField()
+    author_image = serializers.SerializerMethodField()
     department = serializers.SerializerMethodField()
     course = serializers.SerializerMethodField()
     like_count = serializers.SerializerMethodField()
@@ -113,6 +124,7 @@ class PostSerializer(serializers.ModelSerializer):
             'image',
             'author_name',
             'author_code',
+            'author_image',
             'department',
             'course',
             'created_at',
@@ -124,6 +136,7 @@ class PostSerializer(serializers.ModelSerializer):
             'id',
             'author_name',
             'author_code',
+            'author_image',
             'department',
             'course',
             'created_at',
@@ -142,6 +155,14 @@ class PostSerializer(serializers.ModelSerializer):
     def get_author_code(self, post):
         profile = self._student_profile(post)
         return (profile.student_code or post.author.username) if profile else post.author.username
+
+    def get_author_image(self, post):
+        profile = self._student_profile(post)
+        if profile is None or not profile.image:
+            return None
+        image_url = profile.image.url
+        request = self.context.get('request')
+        return request.build_absolute_uri(image_url) if request else image_url
 
     def get_department(self, post):
         profile = self._student_profile(post)
@@ -167,6 +188,13 @@ class PostSerializer(serializers.ModelSerializer):
             author=self.context['request'].user,
             **validated_data,
         )
+
+
+class SuggestionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Suggestion
+        fields = ('id', 'text', 'created_at')
+        read_only_fields = ('id', 'created_at')
 
 
 class ChatMessageSerializer(serializers.ModelSerializer):

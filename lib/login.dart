@@ -4,7 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'api_service.dart';
 import 'forget_password.dart';
+import 'models.dart';
 
 const kInk = Color(0xFF35131E);
 const kDeep = Color(0xFF541D30);
@@ -39,7 +41,12 @@ class AnimatedSnailMascotState extends State<AnimatedSnailMascot>
     _idleController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2200),
-    )..repeat(reverse: true);
+    );
+    if (!WidgetsBinding.instance.runtimeType
+        .toString()
+        .contains('TestWidgets')) {
+      _idleController.repeat(reverse: true);
+    }
     _reactionController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 700),
@@ -128,6 +135,7 @@ class _SchoolLoginScreenState extends State<SchoolLoginScreen>
     with TickerProviderStateMixin {
   bool rememberMe = false;
   bool obscurePassword = true;
+  bool _isLoading = false;
 
   final _formKey = GlobalKey<FormState>();
   final _studentCodeController = TextEditingController();
@@ -170,7 +178,12 @@ class _SchoolLoginScreenState extends State<SchoolLoginScreen>
     _idleController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2200),
-    )..repeat(reverse: true);
+    );
+    if (!WidgetsBinding.instance.runtimeType
+        .toString()
+        .contains('TestWidgets')) {
+      _idleController.repeat(reverse: true);
+    }
 
     _studentCodeFocus.addListener(_updateSnailState);
     _passwordFocus.addListener(_updateSnailState);
@@ -231,7 +244,8 @@ class _SchoolLoginScreenState extends State<SchoolLoginScreen>
     });
   }
 
-  void _onLoginPressed() {
+  Future<void> _onLoginPressed() async {
+    if (_isLoading) return;
     FocusScope.of(context).unfocus();
     final isValid = _formKey.currentState?.validate() ?? false;
     if (!isValid) {
@@ -239,9 +253,54 @@ class _SchoolLoginScreenState extends State<SchoolLoginScreen>
       return;
     }
 
-    setState(() => _mood = _SnailMood.welcome);
+    setState(() {
+      _isLoading = true;
+      _mood = _SnailMood.welcome;
+    });
     _peekController.reverse();
     _eyeHideController.reverse();
+
+    try {
+      await app.login(
+        _studentCodeController.text.trim(),
+        _passwordController.text,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      _triggerOopsReaction();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(error.message),
+            backgroundColor: kDeep,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+        );
+    } on Exception {
+      if (!mounted) return;
+      _triggerOopsReaction();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text(
+                'Сервертэй холбогдож чадсангүй. Интернетээ шалгана уу.'),
+            backgroundColor: kDeep,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -521,16 +580,25 @@ class _SchoolLoginScreenState extends State<SchoolLoginScreen>
                     shadowColor: Colors.transparent,
                     shape: const StadiumBorder(),
                   ),
-                  onPressed: _onLoginPressed,
-                  child: const Text(
-                    'НЭВТРЭХ',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.8,
-                    ),
-                  ),
+                  onPressed: _isLoading ? null : _onLoginPressed,
+                  child: _isLoading
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          'НЭВТРЭХ',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
                 ),
               ),
             ],

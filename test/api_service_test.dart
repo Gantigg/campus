@@ -60,6 +60,7 @@ void main() {
       phoneNumber: '99112233',
       email: 'student@example.com',
       password: 'SafeCampus!2401',
+      confirmPassword: 'SafeCampus!2401',
       course: '2-р курс',
       department: 'Програм хангамж',
     );
@@ -68,8 +69,120 @@ void main() {
     expect(request.url.path, endsWith('/api/auth/register/'));
     expect(body['student_code'], 'STU24001');
     expect(body['phone_number'], '99112233');
+    expect(body['confirm_password'], 'SafeCampus!2401');
     expect(body['course'], '2-р курс');
     expect(body['department'], 'Програм хангамж');
+  });
+
+  test('email verification sends the 6-digit code', () async {
+    late http.Request request;
+    final client = MockClient((incoming) async {
+      request = incoming;
+      return http.Response.bytes(
+        utf8.encode(
+          jsonEncode({'detail': 'Имэйл амжилттай баталгаажлаа.'}),
+        ),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final service = ApiService(client: client);
+
+    await service.verifyEmail(
+      email: 'student@example.com',
+      code: '123456',
+    );
+
+    expect(request.url.path, endsWith('/api/auth/verify-email/'));
+    expect(
+      jsonDecode(request.body),
+      {'email': 'student@example.com', 'code': '123456'},
+    );
+  });
+
+  test('resending verification email uses the auth endpoint', () async {
+    late http.Request request;
+    final client = MockClient((incoming) async {
+      request = incoming;
+      return http.Response.bytes(
+        utf8.encode(
+          jsonEncode({'detail': 'Шинэ баталгаажуулах код илгээлээ.'}),
+        ),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final service = ApiService(client: client);
+
+    await service.resendVerificationEmail(email: 'student@example.com');
+
+    expect(
+      request.url.path,
+      endsWith('/api/auth/resend-verification/'),
+    );
+  });
+
+  test('registration validation errors are shown as clean field messages',
+      () async {
+    final client = MockClient((request) async {
+      return http.Response(
+        jsonEncode({
+          'student_code': ['Энэ оюутны код бүртгэлтэй байна.'],
+          'confirm_password': ['Нууц үг таарахгүй байна.'],
+        }),
+        400,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final service = ApiService(client: client);
+
+    await expectLater(
+      service.registerStudent(
+        lastName: 'Бат',
+        firstName: 'Оюутан',
+        studentCode: 'STU24001',
+        phoneNumber: '99112233',
+        email: 'student@example.com',
+        password: 'SafeCampus!2401',
+        confirmPassword: 'DifferentPass123',
+        course: '2-р курс',
+        department: 'Програм хангамж',
+      ),
+      throwsA(
+        isA<ApiException>().having(
+          (error) => error.message,
+          'message',
+          'Оюутны код: Энэ оюутны код бүртгэлтэй байна.\n'
+              'Нууц үг давтах: Нууц үг таарахгүй байна.',
+        ),
+      ),
+    );
+  });
+
+  test('invalid login shows a clean authentication message', () async {
+    final client = MockClient((request) async {
+      return http.Response(
+        jsonEncode({
+          'detail': 'Оюутны код, имэйл эсвэл нууц үг буруу байна.',
+        }),
+        401,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+
+    await expectLater(
+      ApiService(client: client).login(
+        studentCode: 'STU24001',
+        password: 'wrong-password',
+      ),
+      throwsA(
+        isA<ApiException>().having(
+          (error) => error.message,
+          'message',
+          'Оюутны код, имэйл эсвэл нууц үг буруу байна.',
+        ),
+      ),
+    );
   });
 
   test('creating a post sends it to the API with the login token', () async {
@@ -115,7 +228,6 @@ void main() {
       studentCode: 'STU24001',
       password: 'SafeCampus!2401',
     );
-
     final post = await service.createPost(
       text: 'Хамт бэлдье',
       category: 'Шалгалт',
@@ -266,6 +378,76 @@ void main() {
     expect(request.headers['authorization'], 'Bearer access-token');
     expect(request.body, contains('profile.jpg'));
     expect(profile['image'], contains('/media/profiles/'));
+  });
+
+  test('suggestions are fetched and saved through the API', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.url.path.endsWith('/api/auth/login/')) {
+        return http.Response(
+          jsonEncode({'access': 'access-token', 'refresh': 'refresh-token'}),
+          200,
+        );
+      }
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('/api/auth/me/')) {
+        return http.Response(
+          jsonEncode({'student_code': 'STU24001'}),
+          200,
+        );
+      }
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('/api/suggestions/')) {
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode([
+              {
+                'id': 8,
+                'text': 'Гэрэлтэй анги',
+                'created_at': '2026-12-15',
+              },
+            ]),
+          ),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (request.method == 'POST' &&
+          request.url.path.endsWith('/api/suggestions/')) {
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'id': 9,
+              'text': 'Номын сангийн цагийг сунгах',
+              'created_at': '2026-12-15',
+            }),
+          ),
+          201,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response('Not found', 404);
+    });
+    final service = ApiService(client: client);
+    await service.login(
+      studentCode: 'STU24001',
+      password: 'SafeCampus!2401',
+    );
+
+    final suggestions = await service.fetchSuggestions();
+    final created = await service.createSuggestion(
+      'Номын сангийн цагийг сунгах',
+    );
+
+    expect(suggestions.single['text'], 'Гэрэлтэй анги');
+    expect(created['id'], 9);
+    final createRequest = requests.last;
+    expect(createRequest.headers['authorization'], 'Bearer access-token');
+    expect(
+      jsonDecode(createRequest.body),
+      {'text': 'Номын сангийн цагийг сунгах'},
+    );
   });
 
   test('post reactions and notifications use authenticated endpoints',
@@ -494,5 +676,108 @@ void main() {
     expect(result['is_favorite'], isTrue);
     expect(requests.last.url.path, endsWith('/api/items/12/favorite/'));
     expect(requests.last.headers['authorization'], 'Bearer access-token');
+  });
+  test('tuition request uses the authenticated endpoint and parses balances',
+      () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.url.path.endsWith('/api/auth/login/')) {
+        return http.Response(
+          jsonEncode({'access': 'access-token', 'refresh': 'refresh-token'}),
+          200,
+        );
+      }
+      if (request.url.path.endsWith('/api/auth/me/')) {
+        return http.Response(
+          jsonEncode({'student_code': 'STU24001'}),
+          200,
+        );
+      }
+      if (request.url.path.endsWith('/api/auth/payments/me/')) {
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode([
+              {
+                'academic_year': '2026-2027',
+                'semester_label': '1-р улирал',
+                'total_amount': '2500000.00',
+                'paid_amount': '1000000.00',
+                'remaining_amount': '1500000.00',
+                'due_date': '2026-09-01',
+              }
+            ]),
+          ),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response('Not found', 404);
+    });
+    final service = ApiService(client: client);
+    await service.login(
+      studentCode: 'STU24001',
+      password: 'SafeCampus!2401',
+    );
+
+    final balances = await service.fetchMyTuitionBalances();
+
+    expect(requests.last.url.path, endsWith('/api/auth/payments/me/'));
+    expect(requests.last.headers['authorization'], 'Bearer access-token');
+    expect(balances.single['remaining_amount'], '1500000.00');
+  });
+
+  test('school info request returns the official source', () async {
+    late http.Request request;
+    final service = ApiService(
+      client: MockClient((incoming) async {
+        request = incoming;
+        return http.Response(
+          jsonEncode({
+            'answer': 'Сургалтын төлбөр хөтөлбөр бүрээр өөр байна.',
+            'source_url': 'https://mandakh.edu.mn/usuult-hariult',
+            'source_title': 'Албан ёсны асуулт, хариулт',
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+
+    final result = await service.fetchSchoolInfo('Сургалтын төлбөр хэд вэ?');
+
+    expect(request.url.path, endsWith('/api/auth/school-info/'));
+    expect(request.url.queryParameters['q'], 'Сургалтын төлбөр хэд вэ?');
+    expect(result['answer'], contains('хөтөлбөр бүрээр'));
+    expect(result['source_url'], startsWith('https://mandakh.edu.mn/'));
+  });
+
+  test('HTML server errors do not leak into API error messages', () async {
+    final service = ApiService(
+      client: MockClient(
+        (_) async => http.Response(
+          '<!doctype html><html><h1>Server Error (500)</h1></html>',
+          500,
+          headers: {'content-type': 'text/html; charset=utf-8'},
+        ),
+      ),
+    );
+
+    await expectLater(
+      service.fetchMyTuitionBalances(),
+      throwsA(
+        isA<ApiException>()
+            .having(
+              (error) => error.message,
+              'message',
+              'Серверт түр хугацаанд алдаа гарлаа. Дараа дахин оролдоно уу.',
+            )
+            .having(
+              (error) => error.message,
+              'message',
+              isNot(contains('<html>')),
+            ),
+      ),
+    );
   });
 }

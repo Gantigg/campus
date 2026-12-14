@@ -55,7 +55,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     final confirmPassword = _confirmPasswordController.text;
 
     if (identifier.isEmpty) {
-      _showMessage('И-мэйл хаяг эсвэл утасны дугаараа оруулна уу.');
+      _showMessage(
+          'Ð˜-Ð¼ÑÐ¹Ð» Ñ…Ð°ÑÐ³ ÑÑÐ²ÑÐ» ÑƒÑ‚Ð°ÑÐ½Ñ‹ Ð´ÑƒÐ³Ð°Ð°Ñ€аа Ð¾Ñ€ÑƒÑƒлна ÑƒÑƒ.');
       return;
     }
 
@@ -66,14 +67,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
 
     if (password != confirmPassword) {
-      _showMessage('Шинэ нууц үгүүд хоорондоо таарахгүй байна.');
+      _showMessage(
+          'Ð¨Ð¸Ð½Ñ Ð½ÑƒÑƒÑ† үгүүд Ñ…Ð¾Ð¾Ñ€ондоо Ñ‚Ð°Ð°Ñ€Ð°Ñ…гүй байна.');
       return;
     }
 
     setState(() => _isLoading = true);
 
     try {
-      // Хэрэв AuthService дээр resetPassword метод нэмсэн бол энд дуудна:
+      // Ð¥ÑÑ€ÑÐ² AuthService Ð´ÑÑÑ€ resetPassword Ð¼ÐµÑ‚од Ð½ÑÐ¼ÑÑÐ½ бол ÑÐ½Ð´ Ð´ÑƒÑƒдна:
       // final res = await AuthService.resetPassword(
       //   identifier: identifier,
       //   newPassword: password,
@@ -81,14 +83,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       await Future.delayed(const Duration(milliseconds: 600));
 
       if (!mounted) return;
-      _showMessage('Нууц үг амжилттай шинэчлэгдлээ!', isError: false);
+      _showMessage('ÐÑƒÑƒÑ† үг Ð°Ð¼Ð¶Ð¸Ð»Ñ‚Ñ‚ай ÑˆÐ¸Ð½ÑÑ‡Ð»ÑÐ³Ð´Ð»ÑÑ!',
+          isError: false);
 
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => const SchoolLoginScreen()),
       );
     } catch (_) {
-      _showMessage('Нууц үг шинэчлэхэд алдаа гарлаа.');
+      _showMessage('ÐÑƒÑƒÑ† үг ÑˆÐ¸Ð½ÑÑ‡Ð»ÑÑ…ÑÐ´ алдаа Ð³Ð°Ñ€лаа.');
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -222,7 +225,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Шинэ нууц үг үүсгэх',
+              'Ð¨Ð¸Ð½Ñ Ð½ÑƒÑƒÑ† үг Ò¯Ò¯ÑÐ³ÑÑ…',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
@@ -231,25 +234,25 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             ),
             const SizedBox(height: 6),
             const Text(
-              'Бүртгэлтэй и-мэйл эсвэл утасны дугаар болон шинэ нууц үгээ оруулна уу.',
+              'Ð‘Ò¯Ñ€Ñ‚Ð³ÑÐ»Ñ‚ÑÐ¹ и-Ð¼ÑÐ¹Ð» ÑÑÐ²ÑÐ» ÑƒÑ‚Ð°ÑÐ½Ñ‹ Ð´ÑƒÐ³Ð°Ð°Ñ€ болон ÑˆÐ¸Ð½Ñ Ð½ÑƒÑƒÑ† Ò¯Ð³ÑÑ Ð¾Ñ€ÑƒÑƒлна ÑƒÑƒ.',
               style: TextStyle(fontSize: 13, color: kAcc, height: 1.4),
             ),
             const SizedBox(height: 22),
-            _buildLabel('И-мэйл / Утасны дугаар'),
+            _buildLabel('Ð˜-Ð¼ÑÐ¹Ð» / Ð£Ñ‚Ð°ÑÐ½Ñ‹ Ð´ÑƒÐ³Ð°Ð°Ñ€'),
             const SizedBox(height: 8),
             _buildTextField(
               controller: _identifierController,
-              hintText: 'name@example.com эсвэл 9911xxxx',
+              hintText: 'name@example.com ÑÑÐ²ÑÐ» 9911xxxx',
               icon: Icons.person_outline_rounded,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
             ),
             const SizedBox(height: 20),
-            _buildLabel('Шинэ нууц үг'),
+            _buildLabel('Ð¨Ð¸Ð½Ñ Ð½ÑƒÑƒÑ† үг'),
             const SizedBox(height: 8),
             _buildTextField(
               controller: _passwordController,
-              hintText: '8-20 тэмдэгт, том/жижиг үсэг, тоо',
+              hintText: '8-20 Ñ‚ÑÐ¼Ð´ÑÐ³Ñ‚, Ñ‚ом/жижиг Ò¯ÑÑÐ³, Ñ‚оо',
               icon: Icons.lock_outline_rounded,
               inputFormatters: [LengthLimitingTextInputFormatter(20)],
               isPassword: true,
@@ -269,11 +272,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               mutedColor: kAcc,
             ),
             const SizedBox(height: 20),
-            _buildLabel('Нууц үг баталгаажуулах'),
+            _buildLabel('ÐÑƒÑƒÑ† үг Ð±Ð°Ñ‚Ð°Ð»Ð³Ð°Ð°Ð¶ÑƒÑƒÐ»Ð°Ñ…'),
             const SizedBox(height: 8),
             _buildTextField(
               controller: _confirmPasswordController,
-              hintText: 'Шинэ нууц үгээ давтан оруулна уу',
+              hintText:
+                  'Ð¨Ð¸Ð½Ñ Ð½ÑƒÑƒÑ† Ò¯Ð³ÑÑ Ð´Ð°Ð²Ñ‚ан Ð¾Ñ€ÑƒÑƒлна ÑƒÑƒ',
               icon: Icons.lock_outline_rounded,
               inputFormatters: [LengthLimitingTextInputFormatter(20)],
               isPassword: true,
@@ -326,7 +330,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         ),
                       )
                     : const Text(
-                        'НУУЦ ҮГ ШИНЭЧЛЭХ',
+                        'ÐÐ£Ð£Ð¦ Ò®Ð“ Ð¨Ð˜ÐÐ­Ð§Ð›ЭХ',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 14,
@@ -350,7 +354,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         );
                       },
                 child: const Text(
-                  'Нэвтрэх хэсэг рүү буцах',
+                  'ÐÑÐ²Ñ‚Ñ€ÑÑ… Ñ…ÑÑÑÐ³ Ñ€үү Ð±ÑƒÑ†Ð°Ñ…',
                   style: TextStyle(
                     color: kPri,
                     fontWeight: FontWeight.bold,

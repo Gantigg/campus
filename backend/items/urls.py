@@ -6,6 +6,7 @@ from .views import (
     CategoryViewSet,
     NotificationViewSet,
     PostViewSet,
+    SuggestionViewSet,
 )
 
 router = DefaultRouter()
@@ -13,6 +14,7 @@ router = DefaultRouter()
 router.register('items', ItemViewSet)
 router.register('categories', CategoryViewSet)
 router.register('posts', PostViewSet, basename='post')
+router.register('suggestions', SuggestionViewSet, basename='suggestion')
 router.register('messages', ChatMessageViewSet, basename='message')
 router.register('notifications', NotificationViewSet, basename='notification')
 

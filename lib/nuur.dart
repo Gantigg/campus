@@ -3,8 +3,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
+import 'chat_page.dart' as direct_chat;
 import 'models.dart';
-import 'zar_chat.dart';
+import 'student_profile.dart';
 
 const _homeAnnouncements = <(String, String, String)>[
   ('🎬', 'MOVIE CLUB — шинэ элсэлт', 'Баасан бүр 18:00'),
@@ -59,6 +60,183 @@ void _showHomeInfo(BuildContext context, String heading, String message) {
             ),
           ],
         ),
+      ),
+    ),
+  );
+}
+
+void _showCompetitionDetails(
+  BuildContext context,
+  (String, String, String, String) event,
+) {
+  unawaited(
+    _showWithBlur<void>(
+      context,
+      () => showDialog<void>(
+        context: context,
+        useRootNavigator: true,
+        barrierColor: Colors.transparent,
+        builder: (dialogContext) {
+          final accent = app.isDarkMode ? const Color(0xFFE0A0B2) : kPri;
+          return Dialog(
+            key: const ValueKey('competition-details-dialog'),
+            insetPadding: const EdgeInsets.symmetric(horizontal: 20),
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [appSurfaceColor, appRaisedSurfaceColor],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: accent.withValues(alpha: 0.18)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: accent.withValues(alpha: 0.16),
+                      blurRadius: 28,
+                      offset: const Offset(0, 12),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 58,
+                          height: 58,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(19),
+                          ),
+                          child: Text(
+                            event.$1,
+                            style: const TextStyle(fontSize: 30),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            'ТЭМЦЭЭН',
+                            style: TextStyle(
+                              color: accent,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.7,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        IconButton.filledTonal(
+                          key: const ValueKey('competition-details-close'),
+                          tooltip: 'Хаах',
+                          onPressed: () => Navigator.pop(dialogContext),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      event.$2,
+                      key: const ValueKey('competition-details-title'),
+                      style: TextStyle(
+                        color: appTextColor,
+                        fontSize: 23,
+                        height: 1.15,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(15),
+                      decoration: BoxDecoration(
+                        color: appSoftColor.withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.info_outline_rounded,
+                            color: accent,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              event.$3,
+                              style: TextStyle(
+                                color: appTextColor,
+                                fontSize: 14,
+                                height: 1.45,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.schedule_rounded,
+                          color: accent,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 7),
+                        Text(
+                          event.$4,
+                          style: TextStyle(
+                            color: appMutedTextColor,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: accent,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        icon: const Icon(Icons.check_rounded, size: 18),
+                        label: const Text(
+                          'Ойлголоо',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     ),
   );
@@ -343,6 +521,8 @@ class _GuidedAssistantChat extends StatefulWidget {
 }
 
 class _GuidedAssistantChatState extends State<_GuidedAssistantChat> {
+  static const _welcomeMessage =
+      'Сайн уу! Юу хэрэгтэй байгааг сонгоорой. Би алхам алхмаар тусалъя.';
   static const _prompts = [
     'Нэвтрэхэд асуудал гарвал яах вэ?',
     'Клубт яаж нэгдэх вэ?',
@@ -350,10 +530,7 @@ class _GuidedAssistantChatState extends State<_GuidedAssistantChat> {
   ];
 
   final _messages = <(bool, String)>[
-    (
-      false,
-      'Сайн уу! Юу хэрэгтэй байгааг сонгоорой. Би алхам алхмаар тусалъя.'
-    ),
+    (false, _welcomeMessage),
   ];
   final _input = TextEditingController();
   final _scrollController = ScrollController();
@@ -372,13 +549,14 @@ class _GuidedAssistantChatState extends State<_GuidedAssistantChat> {
           'Асуудал хэвээр байвал нууц үг сэргээх хэсгийг ашиглах эсвэл сургуулийн системийн админтай холбогдоно уу.';
     }
     if (normalized.contains('клуб')) {
-      return 'Клубын карт дээрх “Клубт нэгдэх” товчийг дарна. '
+      return 'Клубын карт дээрх “Бүртгүүлэх” товчийг дарна. '
           'Карт дээр дарж клубын дэлгэрэнгүй мэдээллийг үзээрэй.';
     }
     if (normalized.contains('төлбөр') ||
         normalized.contains('санхүү') ||
         normalized.contains('сургалтын төлбөр')) {
-      return 'Төлбөрийн бодит дүнг эндээс баталгаажуулах боломжгүй. '
+      return 'Төлбөрийн мэдээллийг энд харуулахгүй. '
+          'Бодит дүнг баталгаажуулах боломжгүй. '
           'Сургуулийн албан ёсны санхүүгийн алба эсвэл системийн мэдээллээс шалгаарай.';
     }
     return 'Энэ асуултад одоогоор бэлэн чиглүүлэг алга. Доорх сэдвүүдээс сонгох эсвэл '
@@ -405,9 +583,33 @@ class _GuidedAssistantChatState extends State<_GuidedAssistantChat> {
     });
   }
 
+  void _backToTopics() {
+    setState(() {
+      _messages
+        ..clear()
+        ..add((false, _welcomeMessage));
+    });
+    _input.clear();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) => Column(
         children: [
+          if (_messages.length > 1)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const ValueKey('assistant-back-to-topics'),
+                onPressed: _backToTopics,
+                icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                label: const Text('Буцах'),
+              ),
+            ),
           Expanded(
             child: ListView(
               controller: _scrollController,
@@ -673,7 +875,7 @@ class _StudentSearchSheetState extends State<_StudentSearchSheet> {
                               Navigator.pop(context);
                               Navigator.of(context).push(
                                 MaterialPageRoute(
-                                  builder: (_) => ChatPage(student.name),
+                                  builder: (_) => direct_chat.ChatPage(student),
                                 ),
                               );
                             },
@@ -738,16 +940,18 @@ void _showClubDetails(
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         barrierColor: Colors.transparent,
-        builder: (sheetContext) => StatefulBuilder(
-          builder: (sheetContext, setSheetState) {
-            final isJoined = app.joinedClubs.contains(club.$1);
+        builder: (_) => ListenableBuilder(
+          listenable: app,
+          builder: (detailContext, _) {
+            final hasApplied = app.hasClubApplication(club.$1);
             return SafeArea(
               top: false,
               child: Container(
                 padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
                 decoration: BoxDecoration(
                   color: appSurfaceColor,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(28)),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -795,7 +999,7 @@ void _showClubDetails(
                           ),
                         ),
                         IconButton(
-                          onPressed: () => Navigator.pop(sheetContext),
+                          onPressed: () => Navigator.pop(detailContext),
                           icon: const Icon(Icons.close),
                         ),
                       ],
@@ -807,28 +1011,29 @@ void _showClubDetails(
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Жишээ мэдээлэл · Нэгдсэн төлөв одоогоор энэ төхөөрөмжид түр хадгалагдана.',
+                      hasApplied
+                          ? 'Та энэ клубт хүсэлтээ илгээсэн байна.'
+                          : 'Элсэх хүсэлт гаргахын тулд бүртгүүлэх товчийг дарна уу.',
                       style: TextStyle(color: appMutedTextColor, fontSize: 12),
                     ),
                     const SizedBox(height: 18),
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(
+                        key: ValueKey('club-register-detail-${club.$1}'),
                         style: FilledButton.styleFrom(
-                          backgroundColor: isJoined ? kDeep : kPri,
+                          backgroundColor: hasApplied ? kDeep : kPri,
                           minimumSize: const Size.fromHeight(48),
                         ),
-                        onPressed: () {
-                          if (isJoined) {
-                            app.joinedClubs.remove(club.$1);
-                          } else {
-                            app.joinedClubs.add(club.$1);
-                          }
-                          app.change();
-                          setSheetState(() {});
-                        },
-                        icon: Icon(isJoined ? Icons.check : Icons.group_add),
-                        label: Text(isJoined ? 'Нэгдсэн' : 'Клубт нэгдэх'),
+                        onPressed: hasApplied
+                            ? null
+                            : () => _showClubRegistration(detailContext, club),
+                        icon: Icon(
+                          hasApplied ? Icons.check_rounded : Icons.group_add,
+                        ),
+                        label: Text(
+                          hasApplied ? 'Хүсэлт илгээсэн' : 'Бүртгүүлэх',
+                        ),
                       ),
                     ),
                   ],
@@ -840,6 +1045,419 @@ void _showClubDetails(
       ),
     ),
   );
+}
+
+Future<void> _showClubRegistration(
+  BuildContext context,
+  (String, String, String, String) club,
+) async {
+  if (app.hasClubApplication(club.$1)) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+          content: Text('Та энэ клубт хүсэлтээ аль хэдийн илгээсэн.')),
+    );
+    return;
+  }
+
+  final submitted = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => _ClubRegistrationSheet(club: club),
+  );
+  if (submitted != true || !context.mounted) return;
+  try {
+    if (!app.submitClubApplication(club.$1)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Та энэ клубт хүсэлтээ аль хэдийн илгээсэн.'),
+        ),
+      );
+      return;
+    }
+  } on Exception catch (error) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$error')),
+    );
+    return;
+  }
+
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),
+        decoration: BoxDecoration(
+          color: appSurfaceColor,
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+              color: kInk.withValues(alpha: 0.18),
+              blurRadius: 28,
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: kPri.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.check_circle_rounded,
+                color: kPri,
+                size: 46,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              'Хүсэлт илгээгдлээ',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: appTextColor,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${club.$3}-т бүртгүүлэх хүсэлтээ нэг удаа илгээлээ.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: appMutedTextColor,
+                fontSize: 14,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: kSoft.withValues(alpha: 0.65),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline_rounded, color: kPri, size: 18),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Төлөв энэ нэвтрэлтийн сессэд хадгалагдана. '
+                      'Аппыг дахин нээхэд арилж, серверт хадгалагдахгүй.',
+                      style: TextStyle(fontSize: 12, height: 1.35),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  backgroundColor: kPri,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: const Text('Ойлголоо'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _ClubRegistrationSheet extends StatefulWidget {
+  const _ClubRegistrationSheet({required this.club});
+
+  final (String, String, String, String) club;
+
+  @override
+  State<_ClubRegistrationSheet> createState() => _ClubRegistrationSheetState();
+}
+
+class _ClubRegistrationSheetState extends State<_ClubRegistrationSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final _nameController = TextEditingController(text: app.me?.name ?? '');
+  late final _codeController = TextEditingController(text: app.me?.code ?? '');
+  late final _departmentController =
+      TextEditingController(text: app.me?.faculty ?? '');
+  late final _courseController = TextEditingController(
+      text: app.me == null ? '' : '${app.me!.year}-р курс');
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _codeController.dispose();
+    _departmentController.dispose();
+    _courseController.dispose();
+    super.dispose();
+  }
+
+  String? _requiredField(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Заавал бөглөнө үү';
+    }
+    return null;
+  }
+
+  InputDecoration _inputDecoration(String label, IconData icon) =>
+      InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, color: kPri, size: 20),
+        filled: true,
+        fillColor: appSoftColor.withValues(alpha: 0.5),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 15,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: kPri.withValues(alpha: 0.1)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: kPri, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Colors.redAccent),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Container(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * .9,
+            ),
+            decoration: BoxDecoration(
+              color: appSurfaceColor,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(top: 10),
+                  decoration: BoxDecoration(
+                    color: appMutedTextColor.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: kPri.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          widget.club.$2,
+                          style: const TextStyle(fontSize: 24),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${widget.club.$3}-т бүртгүүлэх',
+                              style: TextStyle(
+                                color: appTextColor,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Оюутны мэдээллээ шалгана уу',
+                              style: TextStyle(
+                                color: appMutedTextColor,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Хаах',
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(height: 1, color: kPri.withValues(alpha: 0.1)),
+                Flexible(
+                  child: Form(
+                    key: _formKey,
+                    child: ListView(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              'Оюутны мэдээлэл',
+                              style: TextStyle(
+                                color: appTextColor,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const Spacer(),
+                            Icon(
+                              Icons.edit_note_rounded,
+                              color: appMutedTextColor,
+                              size: 18,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          key: const ValueKey('club-application-name'),
+                          controller: _nameController,
+                          decoration:
+                              _inputDecoration('Оюутны нэр', Icons.person),
+                          textCapitalization: TextCapitalization.words,
+                          validator: _requiredField,
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          key: const ValueKey('club-application-code'),
+                          controller: _codeController,
+                          decoration: _inputDecoration(
+                            'Оюутны код',
+                            Icons.badge_outlined,
+                          ),
+                          textCapitalization: TextCapitalization.characters,
+                          validator: _requiredField,
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _departmentController,
+                          decoration: _inputDecoration(
+                            'Сургууль / тэнхим',
+                            Icons.school_outlined,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _courseController,
+                          decoration: _inputDecoration(
+                            'Курс',
+                            Icons.class_outlined,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: kSoft.withValues(alpha: 0.65),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.info_outline_rounded,
+                                color: kPri,
+                                size: 18,
+                              ),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Нэг сессэд нэг клубт нэг удаа хүсэлт илгээх боломжтой.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      key: const ValueKey('club-application-submit'),
+                      onPressed: () {
+                        if (_formKey.currentState!.validate()) {
+                          Navigator.pop(context, true);
+                        }
+                      },
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(54),
+                        backgroundColor: kPri,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.send_rounded, size: 18),
+                          SizedBox(width: 8),
+                          Text(
+                            'Хүсэлт илгээх',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
 }
 
 class _AnimatedHomeAvatar extends StatelessWidget {
@@ -938,7 +1556,7 @@ class _ClubCarouselState extends State<_ClubCarousel> {
               onPageChanged: (index) => setState(() => _currentPage = index),
               itemBuilder: (context, index) {
                 final club = widget.clubs[index];
-                final isJoined = app.joinedClubs.contains(club.$1);
+                final hasApplied = app.hasClubApplication(club.$1);
                 final accent = app.isDarkMode ? const Color(0xFFE0A0B2) : kPri;
                 final surface = appSoftColor;
                 return AnimatedBuilder(
@@ -1074,10 +1692,15 @@ class _ClubCarouselState extends State<_ClubCarousel> {
                                         height: 38,
                                         width: double.infinity,
                                         child: FilledButton.icon(
+                                          key: ValueKey(
+                                            'club-register-card-${club.$1}',
+                                          ),
                                           style: FilledButton.styleFrom(
                                             backgroundColor:
-                                                isJoined ? kDeep : accent,
+                                                hasApplied ? kDeep : accent,
                                             foregroundColor: Colors.white,
+                                            disabledBackgroundColor:
+                                                kDeep.withValues(alpha: 0.6),
                                             padding: const EdgeInsets.symmetric(
                                                 horizontal: 14),
                                             shape: RoundedRectangleBorder(
@@ -1085,38 +1708,26 @@ class _ClubCarouselState extends State<_ClubCarousel> {
                                                   BorderRadius.circular(14),
                                             ),
                                           ),
-                                          onPressed: () {
-                                            if (isJoined) {
-                                              app.joinedClubs.remove(club.$1);
-                                            } else {
-                                              app.joinedClubs.add(club.$1);
-                                            }
-                                            app.change();
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                  isJoined
-                                                      ? '${club.$3}-ээс гарлаа'
-                                                      : '${club.$3}-т нэгдлээ',
-                                                ),
-                                                duration:
-                                                    const Duration(seconds: 2),
-                                              ),
-                                            );
-                                          },
+                                          onPressed: hasApplied
+                                              ? null
+                                              : () => _showClubRegistration(
+                                                    context,
+                                                    club,
+                                                  ),
                                           icon: Icon(
-                                            isJoined
+                                            hasApplied
                                                 ? Icons.check_rounded
-                                                : Icons.group_add_rounded,
+                                                : Icons
+                                                    .app_registration_rounded,
                                             size: 17,
                                           ),
                                           label: Text(
-                                            isJoined
-                                                ? 'Нэгдсэн'
-                                                : 'Клубт нэгдэх',
-                                            style: const TextStyle(
-                                                fontWeight: FontWeight.w800),
+                                            hasApplied
+                                                ? 'Хүсэлт илгээсэн'
+                                                : 'Бүртгүүлэх',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -1316,7 +1927,7 @@ class _FavoriteHeartButton extends StatefulWidget {
   });
 
   final bool isSaved;
-  final ValueChanged<bool> onToggle;
+  final Future<void> Function(bool) onToggle;
   final ValueChanged<BuildContext> onSaved;
   final VoidCallback onAnimationComplete;
 
@@ -1327,6 +1938,7 @@ class _FavoriteHeartButton extends StatefulWidget {
 class _FavoriteHeartButtonState extends State<_FavoriteHeartButton> {
   bool? _localIsSaved;
   bool _isPulsing = false;
+  bool _isSaving = false;
   int _burstSequence = 0;
   Timer? _pulseTimer;
 
@@ -1341,23 +1953,38 @@ class _FavoriteHeartButtonState extends State<_FavoriteHeartButton> {
     super.dispose();
   }
 
-  void _toggle() {
+  Future<void> _toggle() async {
+    if (_isSaving) return;
     final saving = !(_localIsSaved ?? widget.isSaved);
-    _pulseTimer?.cancel();
-    setState(() {
-      _localIsSaved = saving;
-      _isPulsing = true;
-      _burstSequence++;
-    });
-    widget.onToggle(saving);
-    if (saving) widget.onSaved(context);
-    _pulseTimer = Timer(const Duration(milliseconds: 180), () {
-      if (mounted) setState(() => _isPulsing = false);
-    });
-    Future<void>.delayed(
-      const Duration(milliseconds: 520),
-      widget.onAnimationComplete,
-    );
+    setState(() => _isSaving = true);
+    try {
+      await widget.onToggle(saving);
+      if (!mounted) return;
+      _pulseTimer?.cancel();
+      setState(() {
+        _localIsSaved = saving;
+        _isPulsing = true;
+        _burstSequence++;
+      });
+      if (saving) widget.onSaved(context);
+      _pulseTimer = Timer(const Duration(milliseconds: 180), () {
+        if (mounted) setState(() => _isPulsing = false);
+      });
+      Future<void>.delayed(const Duration(milliseconds: 520), () {
+        if (mounted) widget.onAnimationComplete();
+      });
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _localIsSaved = widget.isSaved;
+        _isPulsing = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Зарыг хадгалж чадсангүй: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
   @override
@@ -1398,7 +2025,7 @@ class _FavoriteHeartButtonState extends State<_FavoriteHeartButton> {
                 tooltip: (_localIsSaved ?? widget.isSaved)
                     ? 'Хадгалснаас хасах'
                     : 'Хадгалсан заруудад нэмэх',
-                onPressed: _toggle,
+                onPressed: _isSaving ? null : _toggle,
                 style: IconButton.styleFrom(
                   foregroundColor: (_localIsSaved ?? widget.isSaved)
                       ? appAccentColor
@@ -1410,12 +2037,18 @@ class _FavoriteHeartButtonState extends State<_FavoriteHeartButton> {
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                 ),
-                icon: Icon(
-                  (_localIsSaved ?? widget.isSaved)
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
-                  size: 20,
-                ),
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        (_localIsSaved ?? widget.isSaved)
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
+                        size: 20,
+                      ),
               ),
             ),
           ],
@@ -2042,6 +2675,10 @@ class _HomeTabState extends State<HomeTab> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(app.loadSuggestions());
+      if (mounted) unawaited(app.loadSavedJobs());
+    });
     _announcementTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       if (!mounted) return;
       setState(() {
@@ -2066,22 +2703,40 @@ class _HomeTabState extends State<HomeTab> {
           final n = DateTime.now();
           const events = <(String, String, String, String)>[
             (
-              '🏆',
-              'Campus Code Sprint',
-              'Багаараа код бичиж, бодлогоо хурдтай шийдээрэй.',
-              'Огноо: удахгүй'
+              '🌐',
+              'Статик вебийн тэмцээн',
+              'HTML, CSS ашиглан статик веб хуудас бүтээх тэмцээн.',
+              'Огноо: удахгүй',
             ),
             (
-              '🎨',
-              'IT санааны уралдаан',
-              'Оюутны бүтээл, төслөө танилцуулах нээлттэй өдөр.',
-              'Огноо: удахгүй'
+              '🧩',
+              'Математик логик',
+              'Математик сэтгэлгээ, логикийн бодлогоор өрсөлдөнө.',
+              'Огноо: удахгүй',
+            ),
+            (
+              '📋',
+              'Зохион байгуулах тэмцээн',
+              'Зохион байгуулах ур чадвараа сорих тэмцээн.',
+              'Огноо: удахгүй',
+            ),
+            (
+              '💻',
+              'Компьютер хэрэглээний тэмцээн',
+              'Компьютер болон оффисын программуудын хэрэглээгээ сорь.',
+              'Огноо: удахгүй',
             ),
           ];
           const clubs = <(String, String, String, String)>[
-            ('code', '👩‍💻', 'Code Club', 'Код, алгоритм, багийн төсөл'),
+            ('sandbox', '🧪', 'Sandbox Club', 'Туршилт, шинэ санаа'),
             ('movie', '🎬', 'Movie Club', 'Кино үзвэр, хэлэлцүүлэг'),
-            ('volunteer', '💚', 'Сайн дурын клуб', 'Сайн үйлсийн аян, эвент'),
+            ('algorithm', '🧠', 'Algorithm Club', 'Алгоритм, бодлого, код'),
+            (
+              'table-tennis',
+              '🏓',
+              'Table Tennis Club',
+              'Теннис, бэлтгэл тэмцээн'
+            ),
           ];
           final visibleJobs = jobs
               .where((job) =>
@@ -2165,7 +2820,7 @@ class _HomeTabState extends State<HomeTab> {
                             const SizedBox(width: 8),
                             IconButton(
                               tooltip: 'Мэдэгдэл',
-                              onPressed: onOpenNotifications,
+                              onPressed: widget.onOpenNotifications,
                               style: IconButton.styleFrom(
                                 foregroundColor: Colors.white,
                                 backgroundColor:
@@ -2481,7 +3136,7 @@ class _HomeTabState extends State<HomeTab> {
                               itemBuilder: (context, i) {
                                 final job = visibleJobs[i];
                                 final jobIndex = jobs.indexOf(job);
-                                final isSaved = app.saved.contains(jobIndex);
+                                final isSaved = app.saved.contains(job.id);
                                 final categoryColor = app.isDarkMode
                                     ? const Color(0xFFE0A0B2)
                                     : kPri;
@@ -2668,31 +3323,33 @@ class _HomeTabState extends State<HomeTab> {
                                               key: ValueKey(
                                                   'job-favorite-$jobIndex'),
                                               isSaved: isSaved,
-                                              onToggle: (saving) {
-                                                if (saving) {
-                                                  app.saved.add(jobIndex);
-                                                } else {
-                                                  app.saved.remove(jobIndex);
-                                                }
-                                                ScaffoldMessenger.of(c)
-                                                    .showSnackBar(
-                                                  SnackBar(
-                                                    content: Text(
-                                                      saving
-                                                          ? 'Профайлын хадгалсан заруудад нэмлээ'
-                                                          : 'Хадгалсан зараас хаслаа',
-                                                    ),
-                                                    duration: const Duration(
-                                                        milliseconds: 1300),
-                                                  ),
+                                              onToggle: (saving) async {
+                                                await app.setJobSaved(
+                                                  job.id,
+                                                  saving,
                                                 );
+                                                if (c.mounted) {
+                                                  ScaffoldMessenger.of(c)
+                                                      .showSnackBar(
+                                                    SnackBar(
+                                                      content: Text(
+                                                        saving
+                                                            ? 'Профайлын хадгалсан заруудад нэмлээ'
+                                                            : 'Хадгалсан зараас хаслаа',
+                                                      ),
+                                                      duration: const Duration(
+                                                        milliseconds: 1300,
+                                                      ),
+                                                    ),
+                                                  );
+                                                }
                                               },
                                               onAnimationComplete: app.change,
                                               onSaved: (buttonContext) =>
                                                   _flyFavoriteToProfile(
                                                 c,
                                                 buttonContext,
-                                                profileDestinationKey,
+                                                widget.profileDestinationKey,
                                               ),
                                             ),
                                           ),
@@ -2884,8 +3541,9 @@ class _HomeTabState extends State<HomeTab> {
                       Transform.translate(
                         offset: const Offset(0, -24),
                         child: SizedBox(
-                          height: 210,
+                          height: 232,
                           child: ListView.separated(
+                            key: const ValueKey('home-competition-carousel'),
                             scrollDirection: Axis.horizontal,
                             itemCount: events.length,
                             separatorBuilder: (_, __) =>
@@ -2905,11 +3563,8 @@ class _HomeTabState extends State<HomeTab> {
                                   borderRadius: BorderRadius.circular(22),
                                   child: InkWell(
                                     borderRadius: BorderRadius.circular(22),
-                                    onTap: () => _showHomeInfo(
-                                      c,
-                                      event.$2,
-                                      '${event.$3}\n\n${event.$4}',
-                                    ),
+                                    onTap: () =>
+                                        _showCompetitionDetails(c, event),
                                     child: Ink(
                                       padding: const EdgeInsets.all(18),
                                       decoration: BoxDecoration(
@@ -2983,7 +3638,7 @@ class _HomeTabState extends State<HomeTab> {
                         offset: const Offset(0, -24),
                         child: Row(
                           children: [
-                            Expanded(child: title('Клубт нэгдэх')),
+                            Expanded(child: title('Клубт бүртгүүлэх')),
                             Text(
                               'ЖИШЭЭ',
                               style: TextStyle(
@@ -3013,156 +3668,242 @@ class _HomeTabState extends State<HomeTab> {
                                 backgroundColor: kSoft,
                                 visualDensity: VisualDensity.compact,
                               ),
-                              onPressed: () async {
-                                final suggestion = await textDialog(
-                                  c,
-                                  'Санал, гомдол (нэрээ нууцлана)',
-                                  'Саналаа бичнэ үү',
-                                );
-                                if (suggestion != null &&
-                                    suggestion.trim().isNotEmpty) {
-                                  app.sug.insert(
-                                    0,
-                                    Suggestion(suggestion.trim(), 0),
-                                  );
-                                  app.change();
-                                }
-                              },
+                              onPressed: app.suggestionsSubmitting
+                                  ? null
+                                  : () async {
+                                      final suggestion = await textDialog(
+                                        c,
+                                        'Санал, гомдол (нэрээ нууцлана)',
+                                        'Саналаа бичнэ үү',
+                                      );
+                                      if (suggestion != null &&
+                                          suggestion.trim().isNotEmpty) {
+                                        try {
+                                          await app
+                                              .submitSuggestion(suggestion);
+                                          if (c.mounted) {
+                                            ScaffoldMessenger.of(c)
+                                                .showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                  'Санал амжилттай хадгалагдлаа.',
+                                                ),
+                                              ),
+                                            );
+                                          }
+                                        } on Exception catch (error) {
+                                          if (c.mounted) {
+                                            ScaffoldMessenger.of(c)
+                                                .showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  'Саналыг хадгалж чадсангүй: $error',
+                                                ),
+                                              ),
+                                            );
+                                          }
+                                        }
+                                      }
+                                    },
                               icon: const Icon(Icons.add, size: 18),
-                              label: const Text('Санал бичих'),
+                              label: Text(
+                                app.suggestionsSubmitting
+                                    ? 'Хадгалж байна...'
+                                    : 'Санал бичих',
+                              ),
                             ),
                           ],
                         ),
                       ),
                       SizedBox(
                         height: 140,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: app.sug.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(width: 12),
-                          itemBuilder: (context, index) {
-                            final suggestion = app.sug[index];
-                            final voteCount =
-                                suggestion.votes + (suggestion.liked ? 1 : 0);
-                            final cardWidth = (MediaQuery.sizeOf(c).width - 48)
-                                .clamp(280.0, 360.0)
-                                .toDouble();
-                            return Container(
-                              width: cardWidth,
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    appSurfaceColor,
-                                    appRaisedSurfaceColor,
-                                  ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(color: kSoft),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: kPri.withValues(alpha: 0.07),
-                                    blurRadius: 12,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.lightbulb_outline_rounded,
-                                        color: kPri,
-                                        size: 18,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          'Оюутны санал',
+                        child: app.suggestionsLoading && app.sug.isEmpty
+                            ? const Center(
+                                child: CircularProgressIndicator.adaptive(),
+                              )
+                            : app.suggestionsError != null && app.sug.isEmpty
+                                ? Center(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          app.suggestionsError ??
+                                              'Санал татаж чадсангүй.',
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          textAlign: TextAlign.center,
                                           style: TextStyle(
-                                            color: kPri,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w800,
+                                            color: appMutedTextColor,
                                           ),
                                         ),
-                                      ),
-                                      Text(
-                                        '${index + 1}/${app.sug.length}',
-                                        style: TextStyle(
-                                          color: appMutedTextColor,
-                                          fontSize: 11,
+                                        TextButton(
+                                          onPressed: () => unawaited(
+                                            app.loadSuggestions(force: true),
+                                          ),
+                                          child: const Text('Дахин оролдох'),
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Expanded(
-                                    child: Text(
-                                      suggestion.text,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: appTextColor,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                      ],
                                     ),
-                                  ),
-                                  Align(
-                                    alignment: Alignment.centerRight,
-                                    child: ActionChip(
-                                      visualDensity: VisualDensity.compact,
-                                      avatar: AnimatedSwitcher(
-                                        duration:
-                                            const Duration(milliseconds: 220),
-                                        transitionBuilder: (child, animation) =>
-                                            ScaleTransition(
-                                          scale: animation,
-                                          child: child,
-                                        ),
-                                        child: Icon(
-                                          suggestion.liked
-                                              ? Icons.thumb_up
-                                              : Icons.thumb_up_outlined,
-                                          key: ValueKey(suggestion.liked),
-                                          size: 16,
-                                          color: suggestion.liked
-                                              ? Colors.white
-                                              : kPri,
-                                        ),
-                                      ),
-                                      label: AnimatedSwitcher(
-                                        duration:
-                                            const Duration(milliseconds: 220),
+                                  )
+                                : app.sug.isEmpty
+                                    ? Center(
                                         child: Text(
-                                          '$voteCount',
-                                          key: ValueKey(voteCount),
+                                          'Одоогоор санал алга. Эхний саналаа бичээрэй.',
+                                          textAlign: TextAlign.center,
                                           style: TextStyle(
-                                            color: suggestion.liked
-                                                ? Colors.white
-                                                : kPri,
-                                            fontWeight: FontWeight.w800,
+                                            color: appMutedTextColor,
                                           ),
                                         ),
+                                      )
+                                    : ListView.separated(
+                                        scrollDirection: Axis.horizontal,
+                                        itemCount: app.sug.length,
+                                        separatorBuilder: (_, __) =>
+                                            const SizedBox(width: 12),
+                                        itemBuilder: (context, index) {
+                                          final suggestion = app.sug[index];
+                                          final voteCount = suggestion.votes +
+                                              (suggestion.liked ? 1 : 0);
+                                          final cardWidth =
+                                              (MediaQuery.sizeOf(c).width - 48)
+                                                  .clamp(280.0, 360.0)
+                                                  .toDouble();
+                                          return Container(
+                                            width: cardWidth,
+                                            padding: const EdgeInsets.all(14),
+                                            decoration: BoxDecoration(
+                                              gradient: LinearGradient(
+                                                colors: [
+                                                  appSurfaceColor,
+                                                  appRaisedSurfaceColor,
+                                                ],
+                                                begin: Alignment.topLeft,
+                                                end: Alignment.bottomRight,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(20),
+                                              border: Border.all(color: kSoft),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: kPri.withValues(
+                                                      alpha: 0.07),
+                                                  blurRadius: 12,
+                                                  offset: const Offset(0, 4),
+                                                ),
+                                              ],
+                                            ),
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    const Icon(
+                                                      Icons
+                                                          .lightbulb_outline_rounded,
+                                                      color: kPri,
+                                                      size: 18,
+                                                    ),
+                                                    const SizedBox(width: 6),
+                                                    Expanded(
+                                                      child: Text(
+                                                        'Оюутны санал',
+                                                        style: TextStyle(
+                                                          color: kPri,
+                                                          fontSize: 12,
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    Text(
+                                                      '${index + 1}/${app.sug.length}',
+                                                      style: TextStyle(
+                                                        color:
+                                                            appMutedTextColor,
+                                                        fontSize: 11,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 8),
+                                                Expanded(
+                                                  child: Text(
+                                                    suggestion.text,
+                                                    maxLines: 2,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      color: appTextColor,
+                                                      fontSize: 14,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ),
+                                                Align(
+                                                  alignment:
+                                                      Alignment.centerRight,
+                                                  child: ActionChip(
+                                                    visualDensity:
+                                                        VisualDensity.compact,
+                                                    avatar: AnimatedSwitcher(
+                                                      duration: const Duration(
+                                                        milliseconds: 220,
+                                                      ),
+                                                      transitionBuilder:
+                                                          (child, animation) =>
+                                                              ScaleTransition(
+                                                        scale: animation,
+                                                        child: child,
+                                                      ),
+                                                      child: Icon(
+                                                        suggestion.liked
+                                                            ? Icons.thumb_up
+                                                            : Icons
+                                                                .thumb_up_outlined,
+                                                        key: ValueKey(
+                                                            suggestion.liked),
+                                                        size: 16,
+                                                        color: suggestion.liked
+                                                            ? Colors.white
+                                                            : kPri,
+                                                      ),
+                                                    ),
+                                                    label: AnimatedSwitcher(
+                                                      duration: const Duration(
+                                                        milliseconds: 220,
+                                                      ),
+                                                      child: Text(
+                                                        '$voteCount',
+                                                        key:
+                                                            ValueKey(voteCount),
+                                                        style: TextStyle(
+                                                          color:
+                                                              suggestion.liked
+                                                                  ? Colors.white
+                                                                  : kPri,
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    backgroundColor:
+                                                        suggestion.liked
+                                                            ? kPri
+                                                            : kSoft,
+                                                    onPressed: () {
+                                                      suggestion.liked =
+                                                          !suggestion.liked;
+                                                      app.change();
+                                                    },
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        },
                                       ),
-                                      backgroundColor:
-                                          suggestion.liked ? kPri : kSoft,
-                                      onPressed: () {
-                                        suggestion.liked = !suggestion.liked;
-                                        app.change();
-                                      },
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
                       ),
                       const SizedBox(height: 10),
                     ],
@@ -3285,7 +4026,7 @@ class _BoardTabState extends State<BoardTab> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
             children: [
-              Container(
+              SnowfallBanner(
                 padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
@@ -3386,34 +4127,86 @@ class _BoardTabState extends State<BoardTab> {
                 ),
               ),
               const SizedBox(height: 14),
+              if (app.postsLoading && app.posts.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (app.postsError != null)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.error_outline),
+                    title: const Text('Нийтлэлүүдийг ачаалж чадсангүй'),
+                    subtitle: Text(app.postsError!),
+                    trailing: IconButton(
+                      tooltip: 'Дахин ачаалах',
+                      onPressed: () => unawaited(app.loadPosts(force: true)),
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  ),
+                ),
+              if (!app.postsLoading &&
+                  app.postsError == null &&
+                  app.posts.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: Text('Одоогоор нийтлэл алга байна.')),
+                ),
               for (final p in _displayPosts)
                 Container(
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(14),
-                  decoration: cardBox(),
+                  decoration: cardBox().copyWith(
+                    border: widget.focusPostId != null &&
+                            p.backendId == widget.focusPostId
+                        ? Border.all(color: kPri, width: 2)
+                        : null,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          avatar(p.author, r: 16),
-                          const SizedBox(width: 10),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  p.author.name,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 16),
+                            child: InkWell(
+                              key: ValueKey(
+                                  'board-author-${p.backendId ?? p.hashCode}'),
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: () => Navigator.push(
+                                c,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      StudentProfilePage(user: p.author),
                                 ),
-                                Text(
-                                  '${p.author.year}-р курс · 2ц өмнө',
-                                  style: TextStyle(
-                                      color: appMutedTextColor, fontSize: 12),
-                                ),
-                              ],
+                              ),
+                              child: Row(
+                                children: [
+                                  avatar(p.author, r: 16),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          p.author.name,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 16,
+                                          ),
+                                        ),
+                                        Text(
+                                          '${p.author.year}-р курс · 2ц өмнө',
+                                          style: TextStyle(
+                                            color: appMutedTextColor,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           Container(
@@ -3462,6 +4255,56 @@ class _BoardTabState extends State<BoardTab> {
                           child: Text(
                             p.text,
                             style: const TextStyle(fontSize: 16),
+                          ),
+                        ),
+                      if (p.img != null || (p.imageUrl?.isNotEmpty ?? false))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 14),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxHeight: 420),
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: p.img != null
+                                    ? Image.memory(
+                                        p.img!,
+                                        key: ValueKey(
+                                          'board-post-image-'
+                                          '${p.backendId ?? p.hashCode}',
+                                        ),
+                                        fit: BoxFit.contain,
+                                        errorBuilder: (_, __, ___) => Container(
+                                          height: 180,
+                                          color: appSoftColor,
+                                          alignment: Alignment.center,
+                                          child: Icon(
+                                            Icons.broken_image_outlined,
+                                            color: appMutedTextColor,
+                                            size: 32,
+                                          ),
+                                        ),
+                                      )
+                                    : Image.network(
+                                        p.imageUrl!,
+                                        key: ValueKey(
+                                          'board-post-image-'
+                                          '${p.backendId ?? p.hashCode}',
+                                        ),
+                                        fit: BoxFit.contain,
+                                        errorBuilder: (_, __, ___) => Container(
+                                          height: 180,
+                                          color: appSoftColor,
+                                          alignment: Alignment.center,
+                                          child: Icon(
+                                            Icons.broken_image_outlined,
+                                            color: appMutedTextColor,
+                                            size: 32,
+                                          ),
+                                        ),
+                                      ),
+                              ),
+                            ),
                           ),
                         ),
                       if (p.comments.isNotEmpty)
@@ -3522,31 +4365,50 @@ class _BoardTabState extends State<BoardTab> {
                       Row(
                         children: [
                           TextButton.icon(
-                            onPressed: () {
-                              p.likes.contains(app.me)
-                                  ? p.likes.remove(app.me)
-                                  : p.likes.add(app.me!);
-                              app.change();
+                            key: ValueKey(
+                              'board-post-like-${p.backendId ?? p.hashCode}',
+                            ),
+                            onPressed: () async {
+                              try {
+                                await app.togglePostLike(p);
+                              } on Exception catch (error) {
+                                if (c.mounted) {
+                                  ScaffoldMessenger.of(c).showSnackBar(
+                                    SnackBar(content: Text('$error')),
+                                  );
+                                }
+                              }
                             },
                             icon: Icon(
-                              p.likes.contains(app.me)
+                              p.likedByMe
                                   ? Icons.favorite
                                   : Icons.favorite_border,
                               size: 18,
                               color: appAccentColor,
                             ),
-                            label: Text('${p.likes.length}'),
+                            label: Text('${p.likeCount}'),
                           ),
                           TextButton.icon(
+                            key: ValueKey(
+                              'board-post-comment-${p.backendId ?? p.hashCode}',
+                            ),
                             onPressed: () async {
                               final t = await textDialog(
                                 c,
                                 'Сэтгэгдэл',
                                 'Сэтгэгдэл бичих...',
                               );
-                              if (t != null && t.isNotEmpty) {
-                                p.comments.add((app.me!, t));
-                                app.change();
+                              final comment = t?.trim();
+                              if (comment != null && comment.isNotEmpty) {
+                                try {
+                                  await app.addPostComment(p, comment);
+                                } on Exception catch (error) {
+                                  if (c.mounted) {
+                                    ScaffoldMessenger.of(c).showSnackBar(
+                                      SnackBar(content: Text('$error')),
+                                    );
+                                  }
+                                }
                               }
                             },
                             icon: const Icon(
@@ -3566,10 +4428,33 @@ class _BoardTabState extends State<BoardTab> {
       );
 }
 
+class _PostTextControllerHost extends StatefulWidget {
+  const _PostTextControllerHost({required this.builder});
+
+  final Widget Function(BuildContext, TextEditingController) builder;
+
+  @override
+  State<_PostTextControllerHost> createState() =>
+      _PostTextControllerHostState();
+}
+
+class _PostTextControllerHostState extends State<_PostTextControllerHost> {
+  final _text = TextEditingController();
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _text);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+}
+
 void addPostSheet(BuildContext context) {
-  final text = TextEditingController();
   Uint8List? img;
   var category = 'Материал';
+  var isSubmitting = false;
 
   showModalBottomSheet(
     context: context,
@@ -3581,316 +4466,346 @@ void addPostSheet(BuildContext context) {
       maxWidth: 560,
       maxHeight: MediaQuery.of(context).size.height * .92,
     ),
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setM) => Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(ctx).size.height * .92,
-        ),
-        decoration: BoxDecoration(
-          color: appSurfaceColor,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(
-              color: kInk.withAlpha(35),
-              blurRadius: 28,
-              offset: const Offset(0, 12),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(22, 20, 14, 18),
-              decoration: gradient,
-              child: Row(
-                children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withAlpha(35),
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    child: const Icon(
-                      Icons.edit_note_rounded,
-                      color: Colors.white,
-                      size: 28,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Шинэ нийтлэл',
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                        SizedBox(height: 3),
-                        Text(
-                          'Санаа, мэдээллээ оюутнуудтай хуваалцаарай',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.white70,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    tooltip: 'Хаах',
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.white.withAlpha(25),
-                      foregroundColor: Colors.white,
-                    ),
-                    icon: const Icon(Icons.close_rounded, size: 20),
-                  ),
-                ],
+    builder: (ctx) => _PostTextControllerHost(
+      builder: (_, text) => StatefulBuilder(
+        builder: (ctx, setM) => Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * .92,
+          ),
+          decoration: BoxDecoration(
+            color: appSurfaceColor,
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: [
+              BoxShadow(
+                color: kInk.withAlpha(35),
+                blurRadius: 28,
+                offset: const Offset(0, 12),
               ),
-            ),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  22,
-                  18,
-                  22,
-                  MediaQuery.of(ctx).viewInsets.bottom + 22,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(22, 20, 14, 18),
+                decoration: gradient,
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        avatar(app.me, r: 17),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            app.me?.name ?? 'Оюутан',
-                            style: TextStyle(
-                              color: appTextColor,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                        const Icon(Icons.public_rounded, color: kPri, size: 17),
-                        const SizedBox(width: 5),
-                        const Text(
-                          'Оюутнуудад',
-                          style: TextStyle(
-                            color: kPri,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withAlpha(35),
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: const Icon(
+                        Icons.edit_note_rounded,
+                        color: Colors.white,
+                        size: 28,
+                      ),
                     ),
-                    const SizedBox(height: 18),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Ангилал сонгох',
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Шинэ нийтлэл',
                             style: TextStyle(
-                              color: appTextColor,
-                              fontSize: 13,
+                              fontSize: 19,
                               fontWeight: FontWeight.w800,
+                              color: Colors.white,
                             ),
                           ),
-                        ),
-                        Text(
-                          category,
-                          style: const TextStyle(
-                            color: kPri,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        for (final item in [
-                          'Шалгалт',
-                          'Материал',
-                          'Асуулт',
-                          'Чөлөө',
-                          'Бусад',
-                        ])
-                          ChoiceChip(
-                            label: Text(item),
-                            selected: category == item,
-                            showCheckmark: false,
-                            selectedColor: kPri,
-                            backgroundColor: appRaisedSurfaceColor,
-                            side: BorderSide(
-                              color:
-                                  category == item ? kPri : kPri.withAlpha(35),
-                            ),
-                            labelStyle: TextStyle(
-                              color: category == item
-                                  ? Colors.white
-                                  : appTextColor,
+                          SizedBox(height: 3),
+                          Text(
+                            'Санаа, мэдээллээ оюутнуудтай хуваалцаарай',
+                            style: TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                              color: Colors.white70,
                             ),
-                            onSelected: (_) => setM(() => category = item),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: text,
-                      minLines: 4,
-                      maxLines: 6,
-                      onChanged: (_) => setM(() {}),
-                      decoration: InputDecoration(
-                        hintText: 'Юу хуваалцах гэж байгаагаа бичээрэй...',
-                        hintStyle: TextStyle(
-                          color: appMutedTextColor,
-                          fontSize: 13,
-                        ),
-                        filled: true,
-                        fillColor: appRaisedSurfaceColor,
-                        contentPadding: const EdgeInsets.all(16),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(17),
-                          borderSide: BorderSide(color: kPri.withAlpha(32)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(17),
-                          borderSide: BorderSide(color: kPri.withAlpha(32)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(17),
-                          borderSide: const BorderSide(color: kPri, width: 1.4),
-                        ),
-                        counterText: '${text.text.length} тэмдэгт',
-                        counterStyle: TextStyle(
-                          color: appMutedTextColor,
-                          fontSize: 10,
-                        ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    InkWell(
-                      onTap: () async {
-                        final b = await pickImage();
-                        if (b != null) setM(() => img = b);
-                      },
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        height: img == null ? 72 : 150,
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: appRaisedSurfaceColor,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: kPri.withAlpha(38)),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: img == null
-                            ? Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.add_photo_alternate_outlined,
-                                      size: 23, color: kPri),
-                                  SizedBox(width: 9),
-                                  Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Зураг нэмэх',
-                                        style: TextStyle(
-                                          color: kPri,
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                      SizedBox(height: 2),
-                                      Text(
-                                        'Зурагтай нийтлэл илүү анхаарал татна',
-                                        style: TextStyle(
-                                          color: appMutedTextColor,
-                                          fontSize: 10,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              )
-                            : Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  Image.memory(img!, fit: BoxFit.cover),
-                                  Positioned(
-                                    top: 8,
-                                    right: 8,
-                                    child: IconButton(
-                                      onPressed: () => setM(() => img = null),
-                                      tooltip: 'Зургийг устгах',
-                                      style: IconButton.styleFrom(
-                                        backgroundColor: Colors.white,
-                                        foregroundColor: kPri,
-                                      ),
-                                      icon: const Icon(
-                                          Icons.delete_outline_rounded),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      tooltip: 'Хаах',
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.white.withAlpha(25),
+                        foregroundColor: Colors.white,
                       ),
-                    ),
-                    const SizedBox(height: 18),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(50),
-                          backgroundColor: kPri,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          textStyle: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 14,
-                          ),
-                        ),
-                        onPressed: text.text.trim().isEmpty && img == null
-                            ? null
-                            : () {
-                                app.posts.insert(
-                                  0,
-                                  Post(app.me!, text.text.trim(), img, null,
-                                      category),
-                                );
-                                app.change();
-                                Navigator.pop(ctx);
-                              },
-                        icon: const Icon(Icons.send_rounded, size: 17),
-                        label: const Text('Нийтлэх'),
-                      ),
+                      icon: const Icon(Icons.close_rounded, size: 20),
                     ),
                   ],
                 ),
               ),
-            ),
-          ],
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    22,
+                    18,
+                    22,
+                    MediaQuery.of(ctx).viewInsets.bottom + 22,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          avatar(app.me, r: 17),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              app.me?.name ?? 'Оюутан',
+                              style: TextStyle(
+                                color: appTextColor,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          const Icon(Icons.public_rounded,
+                              color: kPri, size: 17),
+                          const SizedBox(width: 5),
+                          const Text(
+                            'Оюутнуудад',
+                            style: TextStyle(
+                              color: kPri,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Ангилал сонгох',
+                              style: TextStyle(
+                                color: appTextColor,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            category,
+                            style: const TextStyle(
+                              color: kPri,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          for (final item in [
+                            'Шалгалт',
+                            'Материал',
+                            'Асуулт',
+                            'Чөлөө',
+                            'Бусад',
+                          ])
+                            ChoiceChip(
+                              label: Text(item),
+                              selected: category == item,
+                              showCheckmark: false,
+                              selectedColor: kPri,
+                              backgroundColor: appRaisedSurfaceColor,
+                              side: BorderSide(
+                                color: category == item
+                                    ? kPri
+                                    : kPri.withAlpha(35),
+                              ),
+                              labelStyle: TextStyle(
+                                color: category == item
+                                    ? Colors.white
+                                    : appTextColor,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              onSelected: (_) => setM(() => category = item),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: text,
+                        minLines: 4,
+                        maxLines: 6,
+                        onChanged: (_) => setM(() {}),
+                        decoration: InputDecoration(
+                          hintText: 'Юу хуваалцах гэж байгаагаа бичээрэй...',
+                          hintStyle: TextStyle(
+                            color: appMutedTextColor,
+                            fontSize: 13,
+                          ),
+                          filled: true,
+                          fillColor: appRaisedSurfaceColor,
+                          contentPadding: const EdgeInsets.all(16),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(17),
+                            borderSide: BorderSide(color: kPri.withAlpha(32)),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(17),
+                            borderSide: BorderSide(color: kPri.withAlpha(32)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(17),
+                            borderSide:
+                                const BorderSide(color: kPri, width: 1.4),
+                          ),
+                          counterText: '${text.text.length} тэмдэгт',
+                          counterStyle: TextStyle(
+                            color: appMutedTextColor,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      InkWell(
+                        onTap: () async {
+                          final b = await pickImage();
+                          if (b != null) setM(() => img = b);
+                        },
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          height: img == null ? 72 : 150,
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: appRaisedSurfaceColor,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: kPri.withAlpha(38)),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: img == null
+                              ? Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.add_photo_alternate_outlined,
+                                        size: 23, color: kPri),
+                                    SizedBox(width: 9),
+                                    Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Зураг нэмэх',
+                                          style: TextStyle(
+                                            color: kPri,
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                        SizedBox(height: 2),
+                                        Text(
+                                          'Зурагтай нийтлэл илүү анхаарал татна',
+                                          style: TextStyle(
+                                            color: appMutedTextColor,
+                                            fontSize: 10,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                )
+                              : Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    Image.memory(img!, fit: BoxFit.cover),
+                                    Positioned(
+                                      top: 8,
+                                      right: 8,
+                                      child: IconButton(
+                                        onPressed: () => setM(() => img = null),
+                                        tooltip: 'Зургийг устгах',
+                                        style: IconButton.styleFrom(
+                                          backgroundColor: Colors.white,
+                                          foregroundColor: kPri,
+                                        ),
+                                        icon: const Icon(
+                                            Icons.delete_outline_rounded),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(50),
+                            backgroundColor: kPri,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            textStyle: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                            ),
+                          ),
+                          onPressed: (text.text.trim().isEmpty &&
+                                      img == null) ||
+                                  isSubmitting
+                              ? null
+                              : () async {
+                                  setM(() => isSubmitting = true);
+                                  try {
+                                    await app.createPost(
+                                      text: text.text.trim(),
+                                      category: category,
+                                      image: img,
+                                    );
+                                    if (ctx.mounted) Navigator.pop(ctx);
+                                  } on Exception catch (error) {
+                                    if (ctx.mounted) {
+                                      ScaffoldMessenger.of(ctx).showSnackBar(
+                                        SnackBar(content: Text('$error')),
+                                      );
+                                    }
+                                  } finally {
+                                    if (ctx.mounted) {
+                                      setM(() => isSubmitting = false);
+                                    }
+                                  }
+                                },
+                          icon: isSubmitting
+                              ? const SizedBox(
+                                  width: 17,
+                                  height: 17,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.send_rounded, size: 17),
+                          label: Text(
+                              isSubmitting ? 'Нийтэлж байна...' : 'Нийтлэх'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),
-  ).whenComplete(text.dispose);
+  );
 }

@@ -49,6 +49,7 @@ class ApiService {
     required String phoneNumber,
     required String email,
     required String password,
+    required String confirmPassword,
     required String course,
     required String department,
   }) async {
@@ -63,9 +64,35 @@ class ApiService {
             'phone_number': phoneNumber,
             'email': email,
             'password': password,
+            'confirm_password': confirmPassword,
             'course': course,
             'department': department,
           }),
+        )
+        .timeout(_timeout);
+    _decodeResponse(response);
+  }
+
+  Future<void> verifyEmail({
+    required String email,
+    required String code,
+  }) async {
+    final response = await _client
+        .post(
+          _endpoint('auth/verify-email'),
+          headers: _headers,
+          body: jsonEncode({'email': email, 'code': code}),
+        )
+        .timeout(_timeout);
+    _decodeResponse(response);
+  }
+
+  Future<void> resendVerificationEmail({required String email}) async {
+    final response = await _client
+        .post(
+          _endpoint('auth/resend-verification'),
+          headers: _headers,
+          body: jsonEncode({'email': email}),
         )
         .timeout(_timeout);
     _decodeResponse(response);
@@ -213,6 +240,32 @@ class ApiService {
       throw const ApiException('Самбарын нийтлэлийн формат буруу байна.');
     }
     return results.cast<Map<String, dynamic>>();
+  }
+
+  Future<List<Map<String, dynamic>>> fetchSuggestions() async {
+    final response = await _authenticatedGet(_endpoint('suggestions'));
+    final data = _decodeResponse(response);
+    final results = data is List
+        ? data
+        : data is Map<String, dynamic>
+            ? data['results']
+            : null;
+    if (results is! List) {
+      throw const ApiException('Саналын өгөгдлийн формат буруу байна.');
+    }
+    return results.cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> createSuggestion(String text) async {
+    final response = await _authenticatedPost(
+      _endpoint('suggestions'),
+      {'text': text},
+    );
+    final data = _decodeResponse(response);
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('Санал хадгалсан хариу буруу форматтай байна.');
+    }
+    return data;
   }
 
   Future<Map<String, dynamic>> togglePostLike(int postId) async {
@@ -532,19 +585,50 @@ class ApiService {
                 caseSensitive: false,
               ).hasMatch(data);
       if (isHtmlError) {
-        throw ApiException(
-          'Сервер хүсэлтийг боловсруулах үед алдаа гарлаа '
-          '(${response.statusCode}). Дараа дахин оролдоно уу.',
+        throw const ApiException(
+          'Серверт түр хугацаанд алдаа гарлаа. Дараа дахин оролдоно уу.',
         );
       }
       if (data is Map<String, dynamic>) {
-        final detail = data['detail'] ??
-            data.entries
-                .map((entry) => '${entry.key}: ${entry.value}')
-                .join('\n');
-        throw ApiException('API алдаа (${response.statusCode}): $detail');
+        final detail = data['detail'];
+        if (detail is String && detail.trim().isNotEmpty) {
+          throw ApiException(detail.trim());
+        }
+
+        final fieldLabels = <String, String>{
+          'student_code': 'Оюутны код',
+          'email': 'Имэйл',
+          'phone_number': 'Утасны дугаар',
+          'password': 'Нууц үг',
+          'confirm_password': 'Нууц үг давтах',
+          'non_field_errors': 'Бүртгэл',
+          'detail': 'Алдаа',
+        };
+        final messages = <String>[];
+        data.forEach((field, value) {
+          final label = fieldLabels[field] ?? field;
+          if (value is List) {
+            for (final item in value) {
+              if (item is String && item.trim().isNotEmpty) {
+                messages.add('$label: ${item.trim()}');
+              }
+            }
+          } else if (value is String && value.trim().isNotEmpty) {
+            messages.add('$label: ${value.trim()}');
+          }
+        });
+        if (messages.isNotEmpty) {
+          throw ApiException(messages.join('\n'));
+        }
       }
-      throw ApiException('API алдаа (${response.statusCode}): $data');
+      if (response.statusCode == 401) {
+        throw const ApiException(
+          'Оюутны код, имэйл эсвэл нууц үг буруу байна.',
+        );
+      }
+      throw const ApiException(
+        'Серверт түр хугацаанд алдаа гарлаа. Дараа дахин оролдоно уу.',
+      );
     }
     return data;
   }

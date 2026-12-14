@@ -1,4 +1,7 @@
+import re
+
 from django.contrib.auth import get_user_model, password_validation
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q, Value
 from django.db.models.functions import Concat, Lower
@@ -14,8 +17,18 @@ User = get_user_model()
 class RegisterSerializer(serializers.ModelSerializer):
     last_name = serializers.CharField(max_length=150)
     first_name = serializers.CharField(max_length=150)
-    student_code = serializers.CharField(max_length=30, write_only=True)
-    phone_number = serializers.CharField(max_length=20, write_only=True)
+    student_code = serializers.CharField(
+        min_length=8,
+        max_length=8,
+        trim_whitespace=True,
+        write_only=True,
+    )
+    phone_number = serializers.CharField(
+        min_length=8,
+        max_length=8,
+        trim_whitespace=True,
+        write_only=True,
+    )
     email = serializers.EmailField()
     course = serializers.CharField(
         max_length=20,
@@ -32,6 +45,18 @@ class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(
         write_only=True,
         min_length=8,
+        max_length=20,
+        trim_whitespace=False,
+        error_messages={
+            'min_length': 'Нууц үг хамгийн багадаа 8 тэмдэгт байна.',
+            'max_length': 'Нууц үг 20 тэмдэгтээс уртгүй байна.',
+        },
+        style={'input_type': 'password'},
+    )
+    confirm_password = serializers.CharField(
+        write_only=True,
+        max_length=20,
+        trim_whitespace=False,
         style={'input_type': 'password'},
     )
 
@@ -47,10 +72,15 @@ class RegisterSerializer(serializers.ModelSerializer):
             'department',
             'email',
             'password',
+            'confirm_password',
         )
 
     def validate_student_code(self, value):
-        value = value.strip()
+        value = value.strip().upper()
+        if not re.fullmatch(r'[A-Z]{2}\d{2}[A-Z]\d{3}', value):
+            raise serializers.ValidationError(
+                'Оюутны код is24d002 маягтаар бичнэ үү.'
+            )
         if (
             not value
             or User.objects.filter(username__iexact=value).exists()
@@ -69,9 +99,35 @@ class RegisterSerializer(serializers.ModelSerializer):
             )
         return value
 
-    def validate_password(self, value):
-        password_validation.validate_password(value)
+    def validate_phone_number(self, value):
+        value = value.strip()
+        if not re.fullmatch(r'\d{8}', value):
+            raise serializers.ValidationError(
+                'Утасны дугаар яг 8 тооноос бүрдэнэ.'
+            )
         return value
+
+    def validate_password(self, value):
+        if not (
+            any(char.isupper() for char in value)
+            and any(char.islower() for char in value)
+            and any(char.isdigit() for char in value)
+        ):
+            raise serializers.ValidationError(
+                'Том, жижиг англи үсэг болон тоо агуулсан байх ёстой.'
+            )
+        try:
+            password_validation.validate_password(value)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(error.messages) from error
+        return value
+
+    def validate(self, attrs):
+        if attrs['password'] != attrs.pop('confirm_password'):
+            raise serializers.ValidationError(
+                {'confirm_password': 'Нууц үг таарахгүй байна.'}
+            )
+        return attrs
 
     @transaction.atomic
     def create(self, validated_data):
@@ -84,6 +140,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         user = User.objects.create_user(
             username=student_code,
             password=password,
+            is_active=False,
             **validated_data,
         )
         StudentProfile.objects.create(

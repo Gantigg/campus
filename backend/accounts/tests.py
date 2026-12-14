@@ -1,4 +1,5 @@
 from io import BytesIO
+import smtplib
 from tempfile import TemporaryDirectory
 
 from django.contrib.auth import get_user_model
@@ -10,10 +11,11 @@ from rest_framework.test import APITestCase
 from unittest.mock import MagicMock, patch
 from PIL import Image
 
-from .models import StudentProfile, TuitionBalance
+from .models import EmailVerification, StudentProfile, TuitionBalance
 from .school_info import answer_school_question
 
 
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 class StudentAuthApiTests(APITestCase):
     def setUp(self):
         self.register_url = '/api/auth/register/'
@@ -22,13 +24,20 @@ class StudentAuthApiTests(APITestCase):
         self.registration_data = {
             'last_name': 'Бат',
             'first_name': 'Оюутан',
-            'student_code': 'STU24001',
+            'student_code': 'IS24D001',
             'phone_number': '99112233',
             'course': '2-р курс',
             'department': 'Програм хангамж',
             'email': 'student@example.com',
             'password': 'SafeCampus!2401',
+            'confirm_password': 'SafeCampus!2401',
         }
+
+    def activate_registered_user(self, student_code):
+        user = get_user_model().objects.get(username=student_code)
+        user.is_active = True
+        user.save(update_fields=['is_active'])
+        EmailVerification.objects.filter(user=user).delete()
 
     def test_registration_creates_django_user_and_student_profile(self):
         response = self.client.post(
@@ -38,10 +47,10 @@ class StudentAuthApiTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(response.data['student_code'], 'STU24001')
+        self.assertEqual(response.data['student_code'], 'IS24D001')
         self.assertEqual(response.data['course'], '2-р курс')
-        profile = StudentProfile.objects.get(student_code='STU24001')
-        self.assertEqual(profile.user.username, 'STU24001')
+        profile = StudentProfile.objects.get(student_code='IS24D001')
+        self.assertEqual(profile.user.username, 'IS24D001')
         self.assertTrue(profile.user.check_password('SafeCampus!2401'))
 
     def test_duplicate_student_code_is_rejected(self):
@@ -53,6 +62,7 @@ class StudentAuthApiTests(APITestCase):
         duplicate = {
             **self.registration_data,
             'email': 'another@example.com',
+            'student_code': 'is24d001',
         }
 
         response = self.client.post(
@@ -64,7 +74,36 @@ class StudentAuthApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('student_code', response.data)
 
-    def test_student_code_login_returns_tokens_and_me_profile(self):
+    @patch('accounts.views.send_mail')
+    @patch('accounts.views.secrets.randbelow', return_value=123456)
+    def test_email_verification_activates_user(
+        self,
+        randbelow,
+        send_mail,
+    ):
+        registration = self.client.post(
+            self.register_url,
+            self.registration_data,
+            format='json',
+        )
+        self.assertEqual(registration.status_code, status.HTTP_201_CREATED)
+        user = get_user_model().objects.get(username='IS24D001')
+        self.assertFalse(user.is_active)
+
+        verification = self.client.post(
+            '/api/auth/verify-email/',
+            {'email': 'STUDENT@EXAMPLE.COM', 'code': '123456'},
+            format='json',
+        )
+
+        self.assertEqual(verification.status_code, status.HTTP_200_OK)
+        user.refresh_from_db()
+        self.assertTrue(user.is_active)
+        self.assertFalse(EmailVerification.objects.filter(user=user).exists())
+        send_mail.assert_called_once()
+
+    @patch('accounts.views.send_mail')
+    def test_unverified_user_cannot_login(self, send_mail):
         self.client.post(
             self.register_url,
             self.registration_data,
@@ -73,7 +112,240 @@ class StudentAuthApiTests(APITestCase):
         response = self.client.post(
             self.login_url,
             {
-                'username': 'stu24001',
+                'username': 'IS24D001',
+                'password': self.registration_data['password'],
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    @patch(
+        'accounts.views.send_mail',
+        side_effect=smtplib.SMTPAuthenticationError(535, b'auth failed'),
+    )
+    def test_failed_email_delivery_keeps_pending_account_for_resend(
+        self,
+        send_mail,
+    ):
+        response = self.client.post(
+            self.register_url,
+            self.registration_data,
+            format='json',
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+        user = get_user_model().objects.get(username='IS24D001')
+        self.assertFalse(user.is_active)
+        self.assertTrue(
+            EmailVerification.objects.filter(user=user).exists(),
+        )
+
+        with patch('accounts.views.send_mail') as retry_mail:
+            retry = self.client.post(
+                self.register_url,
+                self.registration_data,
+                format='json',
+            )
+        self.assertEqual(retry.status_code, status.HTTP_200_OK)
+        retry_mail.assert_called_once()
+
+        with patch('accounts.views.send_mail') as resend_mail:
+            resend = self.client.post(
+                '/api/auth/resend-verification/',
+                {'email': user.email},
+                format='json',
+            )
+
+        self.assertEqual(resend.status_code, status.HTTP_200_OK)
+        resend_mail.assert_called_once()
+
+    @patch(
+        'accounts.views.send_mail',
+        side_effect=smtplib.SMTPAuthenticationError(535, b'auth failed'),
+    )
+    def test_failed_resend_returns_clean_service_unavailable(
+        self,
+        send_mail,
+    ):
+        self.client.post(
+            self.register_url,
+            self.registration_data,
+            format='json',
+        )
+        self.activate_registered_user('IS24D001')
+        user = get_user_model().objects.get(username='IS24D001')
+        user.is_active = False
+        user.save(update_fields=['is_active'])
+
+        with patch(
+            'accounts.views.send_mail',
+            side_effect=smtplib.SMTPAuthenticationError(
+                535,
+                b'auth failed',
+            ),
+        ):
+            response = self.client.post(
+                '/api/auth/resend-verification/',
+                {'email': user.email},
+                format='json',
+            )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+        self.assertIn('detail', response.data)
+
+    def test_duplicate_email_is_rejected_case_insensitively(self):
+        self.client.post(
+            self.register_url,
+            self.registration_data,
+            format='json',
+        )
+        duplicate = {
+            **self.registration_data,
+            'student_code': 'IS24D099',
+            'email': 'STUDENT@EXAMPLE.COM',
+        }
+
+        response = self.client.post(
+            self.register_url,
+            duplicate,
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('email', response.data)
+
+    def test_student_code_and_email_are_normalized_on_registration(self):
+        registration = {
+            **self.registration_data,
+            'student_code': 'is24d010',
+            'email': '  MixedCase@Example.COM  ',
+        }
+
+        response = self.client.post(
+            self.register_url,
+            registration,
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        profile = StudentProfile.objects.get(student_code='IS24D010')
+        self.assertEqual(profile.user.email, 'mixedcase@example.com')
+        self.assertEqual(profile.user.username, 'IS24D010')
+
+    def test_registration_requires_student_code_mask(self):
+        registration = {
+            **self.registration_data,
+            'student_code': 'STU24001',
+        }
+
+        response = self.client.post(
+            self.register_url,
+            registration,
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('student_code', response.data)
+
+    def test_registration_requires_exactly_eight_phone_digits(self):
+        for phone in ('9911223', '9911223A', '991122330'):
+            with self.subTest(phone=phone):
+                registration = {
+                    **self.registration_data,
+                    'student_code': f'IS24D{phone[-3:]}' if phone[-3:].isdigit() else 'IS24D002',
+                    'phone_number': phone,
+                }
+                response = self.client.post(
+                    self.register_url,
+                    registration,
+                    format='json',
+                )
+                self.assertEqual(
+                    response.status_code,
+                    status.HTTP_400_BAD_REQUEST,
+                )
+                self.assertIn('phone_number', response.data)
+
+    def test_registration_rejects_short_password(self):
+        registration = {
+            **self.registration_data,
+            'password': 'Aa1sho',
+            'confirm_password': 'Aa1sho',
+        }
+
+        response = self.client.post(
+            self.register_url,
+            registration,
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('password', response.data)
+
+    def test_registration_requires_mixed_case_and_a_digit(self):
+        registration = {
+            **self.registration_data,
+            'password': 'alllowercase1',
+            'confirm_password': 'alllowercase1',
+        }
+
+        response = self.client.post(
+            self.register_url,
+            registration,
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('password', response.data)
+
+    def test_registration_requires_matching_confirmation(self):
+        registration = {
+            **self.registration_data,
+            'confirm_password': 'DifferentPass123',
+        }
+
+        response = self.client.post(
+            self.register_url,
+            registration,
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('confirm_password', response.data)
+
+    def test_registration_requires_confirmation(self):
+        registration = {
+            key: value
+            for key, value in self.registration_data.items()
+            if key != 'confirm_password'
+        }
+
+        response = self.client.post(
+            self.register_url,
+            registration,
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('confirm_password', response.data)
+
+    def test_student_code_login_returns_tokens_and_me_profile(self):
+        self.client.post(
+            self.register_url,
+            self.registration_data,
+            format='json',
+        )
+        self.activate_registered_user('IS24D001')
+        response = self.client.post(
+            self.login_url,
+            {
+                'username': 'is24d001',
                 'password': self.registration_data['password'],
             },
             format='json',
@@ -87,13 +359,13 @@ class StudentAuthApiTests(APITestCase):
             HTTP_AUTHORIZATION=f"Bearer {response.data['access']}",
         )
         self.assertEqual(profile_response.status_code, status.HTTP_200_OK)
-        self.assertEqual(profile_response.data['student_code'], 'STU24001')
+        self.assertEqual(profile_response.data['student_code'], 'IS24D001')
         self.assertEqual(profile_response.data['department'], 'Програм хангамж')
 
     def test_invalid_login_is_rejected(self):
         response = self.client.post(
             self.login_url,
-            {'username': 'STU24001', 'password': 'wrong-password'},
+            {'username': 'IS24D001', 'password': 'wrong-password'},
             format='json',
         )
 
@@ -237,7 +509,7 @@ class StudentAuthApiTests(APITestCase):
             self.registration_data,
             format='json',
         )
-        user = get_user_model().objects.get(username='STU24001')
+        user = get_user_model().objects.get(username='IS24D001')
         image_buffer = BytesIO()
         Image.new('RGB', (1, 1), color='red').save(image_buffer, format='PNG')
 
@@ -267,13 +539,13 @@ class StudentAuthApiTests(APITestCase):
             self.registration_data,
             format='json',
         )
-        user = get_user_model().objects.get(username='STU24001')
+        user = get_user_model().objects.get(username='IS24D001')
         self.client.force_authenticate(user=user)
 
         response = self.client.post('/api/auth/presence/', {}, format='json')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertIn('STU24001', response.data['online_codes'])
+        self.assertIn('IS24D001', response.data['online_codes'])
         self.assertIsNotNone(StudentProfile.objects.get(user=user).last_seen)
 
     def test_authenticated_student_can_find_newly_registered_students(self):
@@ -282,11 +554,12 @@ class StudentAuthApiTests(APITestCase):
             self.registration_data,
             format='json',
         )
+        self.activate_registered_user('IS24D001')
         new_student_data = {
             **self.registration_data,
             'last_name': 'Blue',
             'first_name': 'Sky',
-            'student_code': 'STU24002',
+            'student_code': 'IS24D002',
             'email': 'sky@example.com',
         }
         self.client.post(
@@ -294,14 +567,15 @@ class StudentAuthApiTests(APITestCase):
             new_student_data,
             format='json',
         )
-        current_user = get_user_model().objects.get(username='STU24001')
+        self.activate_registered_user('IS24D002')
+        current_user = get_user_model().objects.get(username='IS24D001')
         self.client.force_authenticate(user=current_user)
 
         response = self.client.get('/api/auth/students/?search=Sky%20Blue')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]['student_code'], 'STU24002')
+        self.assertEqual(response.data[0]['student_code'], 'IS24D002')
         self.assertEqual(response.data[0]['name'], 'Blue Sky')
         self.assertIn('is_online', response.data[0])
         self.assertNotIn('email', response.data[0])

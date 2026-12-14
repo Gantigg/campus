@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:lottie/lottie.dart';
+import 'chat_page.dart' as direct_chat;
 import 'models.dart';
+import 'student_profile.dart';
 
 // ===== ЗАР =====
 Widget itemPic(Item it, double h, double emoji) => Container(
@@ -61,7 +64,7 @@ class _MarketTabState extends State<MarketTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
+                SnowfallBanner(
                   margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
                   decoration: const BoxDecoration(
@@ -295,11 +298,35 @@ Widget itemCard(BuildContext c, Item it) => InkWell(
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text('👤 ${it.owner.name}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style:
-                            TextStyle(fontSize: 11, color: appMutedTextColor)),
+                    InkWell(
+                      key: ValueKey(
+                        'market-owner-${it.backendId ?? it.hashCode}',
+                      ),
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => Navigator.push(
+                        c,
+                        MaterialPageRoute(
+                          builder: (_) => StudentProfilePage(user: it.owner),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          avatar(it.owner, r: 10),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              it.owner.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: appMutedTextColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: 4),
                     Text(it.price,
                         maxLines: 1,
@@ -376,7 +403,13 @@ class ItemPage extends StatelessWidget {
                   title: Text(it.owner.name,
                       style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle:
-                      Text('${it.owner.faculty} ·${it.owner.year}-р курс')),
+                      Text('${it.owner.faculty} ·${it.owner.year}-р курс'),
+                  onTap: () => Navigator.push(
+                        c,
+                        MaterialPageRoute(
+                          builder: (_) => StudentProfilePage(user: it.owner),
+                        ),
+                      )),
               const SizedBox(height: 10),
               if (!mine)
                 FilledButton.icon(
@@ -384,9 +417,11 @@ class ItemPage extends StatelessWidget {
                       minimumSize: const Size.fromHeight(50),
                       backgroundColor: kAcc),
                   onPressed: () => Navigator.push(
-                      c,
-                      MaterialPageRoute(
-                          builder: (_) => ChatPage(it.owner.name))),
+                    c,
+                    MaterialPageRoute(
+                      builder: (_) => direct_chat.ChatPage(it.owner),
+                    ),
+                  ),
                   icon: const Icon(Icons.chat),
                   label: const Text('Мессеж бичих'),
                 ),
@@ -405,12 +440,43 @@ class ChatsTab extends StatefulWidget {
 }
 
 class _ChatsTabState extends State<ChatsTab> {
+  final _studentSearchController = TextEditingController();
+  Timer? _studentSearchDebounce;
   String _studentQuery = '';
+
+  void _onStudentQueryChanged(String value) {
+    setState(() => _studentQuery = value);
+    _studentSearchDebounce?.cancel();
+    app.clearStudentSearchResults();
+
+    final query = value.trim();
+    if (query.length >= 2) {
+      _studentSearchDebounce = Timer(
+        const Duration(milliseconds: 350),
+        () {
+          if (mounted && _studentQuery.trim() == query) {
+            unawaited(app.searchStudents(query));
+          }
+        },
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _studentSearchDebounce?.cancel();
+    _studentSearchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: app,
         builder: (c, _) {
+          final isWidgetTest =
+              WidgetsBinding.instance.runtimeType.toString().contains(
+                    'TestWidgets',
+                  );
           final students = app.users.values.where((student) {
             if (student.code == app.me?.code) return false;
             final query = _studentQuery.trim().toLowerCase();
@@ -424,7 +490,7 @@ class _ChatsTabState extends State<ChatsTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
+                SnowfallBanner(
                   margin: const EdgeInsets.fromLTRB(16, 16, 16, 12),
                   padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
                   decoration: const BoxDecoration(
@@ -478,9 +544,22 @@ class _ChatsTabState extends State<ChatsTab> {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                   child: SearchBar(
                     key: const ValueKey('chat-student-search'),
+                    controller: _studentSearchController,
                     hintText: 'Оюутан хайх...',
                     leading: const Icon(Icons.person_search_rounded),
-                    onChanged: (value) => setState(() => _studentQuery = value),
+                    onChanged: _onStudentQueryChanged,
+                    trailing: _studentQuery.isEmpty
+                        ? null
+                        : [
+                            IconButton(
+                              tooltip: 'Хайлтыг арилгах',
+                              onPressed: () {
+                                _studentSearchController.clear();
+                                _onStudentQueryChanged('');
+                              },
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
                     backgroundColor:
                         WidgetStatePropertyAll(appRaisedSurfaceColor),
                     elevation: const WidgetStatePropertyAll(0),
@@ -491,196 +570,177 @@ class _ChatsTabState extends State<ChatsTab> {
                 ),
                 Expanded(
                   child: _studentQuery.trim().isNotEmpty
-                      ? students.isEmpty
-                          ? Center(
-                              child: Text(
-                                'Оюутан олдсонгүй',
-                                style: TextStyle(color: appMutedTextColor),
-                              ),
-                            )
-                          : ListView(
-                              children: [
-                                for (final student in students)
-                                  ListTile(
-                                    leading: avatar(student),
-                                    title: Text(
-                                      student.name,
-                                      style: TextStyle(
-                                        color: appTextColor,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    subtitle: Text(
-                                      '${student.faculty} · ${student.code}',
-                                      style:
-                                          TextStyle(color: appMutedTextColor),
-                                    ),
-                                    trailing: const Icon(
-                                      Icons.chat_bubble_outline_rounded,
-                                    ),
-                                    onTap: () => Navigator.push(
-                                      c,
-                                      MaterialPageRoute(
-                                        builder: (_) => ChatPage(student.name),
-                                      ),
+                      ? students.isEmpty && app.studentSearchLoading
+                          ? const Center(child: CircularProgressIndicator())
+                          : students.isEmpty && app.studentSearchError != null
+                              ? Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(20),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.wifi_off,
+                                          color: kPri,
+                                          size: 32,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          'Оюутан хайж чадсангүй\n'
+                                          '${app.studentSearchError}',
+                                          textAlign: TextAlign.center,
+                                        ),
+                                        TextButton.icon(
+                                          onPressed: () => unawaited(
+                                            app.searchStudents(
+                                              _studentQuery.trim(),
+                                            ),
+                                          ),
+                                          icon: const Icon(Icons.refresh),
+                                          label: const Text('Дахин хайх'),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                              ],
-                            )
-                      : app.chats.isEmpty
-                          ? Center(
-                              child: Text(
-                                'Оюутан хайж чат эхлүүлээрэй 💬',
-                                style: TextStyle(color: appMutedTextColor),
-                              ),
-                            )
-                          : ListView(
-                              children: [
-                                for (final entry in app.chats.entries)
-                                  ListTile(
-                                    leading: avatar(
-                                      app.users[entry.key] ??
-                                          userByName(entry.key),
-                                      fallback: entry.key,
-                                    ),
-                                    title: Text(
-                                      (app.users[entry.key] ??
-                                                  userByName(entry.key))
-                                              ?.name ??
-                                          entry.key,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
+                                )
+                              : students.isEmpty
+                                  ? Center(
+                                      child: Text(
+                                        _studentQuery.trim().length < 2
+                                            ? 'Хайхын тулд дор хаяж 2 тэмдэгт оруулна уу'
+                                            : 'Оюутан олдсонгүй',
+                                        style:
+                                            TextStyle(color: appMutedTextColor),
                                       ),
-                                    ),
-                                    subtitle: Text(
-                                      entry.value.last.text,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    onTap: () => Navigator.push(
-                                      c,
-                                      MaterialPageRoute(
-                                        builder: (_) => ChatPage(entry.key),
-                                      ),
+                                    )
+                                  : ListView(
+                                      children: [
+                                        for (final student in students)
+                                          ListTile(
+                                            leading: avatar(student),
+                                            title: Text(
+                                              student.name,
+                                              style: TextStyle(
+                                                color: appTextColor,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            subtitle: Text(
+                                              '${student.faculty} · ${student.code}',
+                                              style: TextStyle(
+                                                  color: appMutedTextColor),
+                                            ),
+                                            trailing: const Icon(
+                                              Icons.chat_bubble_outline_rounded,
+                                            ),
+                                            onTap: () => Navigator.push(
+                                              c,
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    direct_chat.ChatPage(
+                                                        student),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    )
+                      : app.conversationsLoading && app.chatThreads.isEmpty
+                          ? const Center(child: CircularProgressIndicator())
+                          : app.conversationsError != null &&
+                                  app.chatThreads.isEmpty
+                              ? Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(20),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          'Чатын жагсаалтыг ачаалж чадсангүй: '
+                                          '${app.conversationsError}',
+                                          textAlign: TextAlign.center,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        TextButton.icon(
+                                          onPressed: () => unawaited(
+                                            app.loadConversations(force: true),
+                                          ),
+                                          icon: const Icon(Icons.refresh),
+                                          label: const Text('Дахин оролдох'),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                              ],
-                            ),
+                                )
+                              : app.chatThreads.isEmpty
+                                  ? Center(
+                                      child: Text(
+                                        'Оюутан хайж чат эхлүүлээрэй 💬',
+                                        style:
+                                            TextStyle(color: appMutedTextColor),
+                                      ),
+                                    )
+                                  : Stack(
+                                      children: [
+                                        Positioned(
+                                          bottom: 8,
+                                          left: 0,
+                                          right: 0,
+                                          child: IgnorePointer(
+                                            child: Opacity(
+                                              opacity: 0.9,
+                                              child: Center(
+                                                child: SizedBox(
+                                                  width: 220,
+                                                  height: 220,
+                                                  child: Lottie.asset(
+                                                    'assets/Merry Christmas.json',
+                                                    key: const ValueKey(
+                                                      'chat-list-christmas-lottie',
+                                                    ),
+                                                    fit: BoxFit.contain,
+                                                    repeat: true,
+                                                    animate: !isWidgetTest,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        ListView(
+                                          children: [
+                                            for (final thread
+                                                in app.chatThreads)
+                                              ListTile(
+                                                leading: avatar(thread.other),
+                                                title: Text(
+                                                  thread.other.name,
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                                subtitle: Text(
+                                                  thread.lastMessage,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                                onTap: () => Navigator.push(
+                                                  c,
+                                                  MaterialPageRoute(
+                                                    builder: (_) =>
+                                                        direct_chat.ChatPage(
+                                                      thread.other,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
                 ),
               ],
             ),
-          );
-        },
-      );
-}
-
-class ChatPage extends StatefulWidget {
-  final String other;
-  const ChatPage(this.other, {super.key});
-  @override
-  State<ChatPage> createState() => _ChatPageState();
-}
-
-class _ChatPageState extends State<ChatPage> {
-  final t = TextEditingController();
-
-  User? get _otherUser =>
-      app.users[widget.other] ?? userByName(widget.other);
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final other = _otherUser;
-      if (mounted && other != null) unawaited(app.loadMessages(other));
-    });
-  }
-
-  @override
-  void dispose() {
-    t.dispose();
-    super.dispose();
-  }
-
-  Future<void> _send() async {
-    final text = t.text.trim();
-    final other = _otherUser;
-    if (text.isEmpty || other == null) return;
-    try {
-      await app.sendMessage(other, text);
-      t.clear();
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Мессеж илгээж чадсангүй: $error')),
-        );
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: app,
-        builder: (c, _) {
-          final other = _otherUser;
-          final msgs = app.chats[other?.code ?? widget.other] ?? [];
-          return Scaffold(
-            appBar: AppBar(
-                title: Row(children: [
-              avatar(other, r: 16, fallback: widget.other),
-              const SizedBox(width: 10),
-              Text(widget.other)
-            ])),
-            body: Column(children: [
-              Expanded(
-                child: ListView(padding: const EdgeInsets.all(14), children: [
-                  for (final m in msgs)
-                    Align(
-                      alignment:
-                          m.mine ? Alignment.centerRight : Alignment.centerLeft,
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(vertical: 4),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
-                        constraints: BoxConstraints(
-                            maxWidth: MediaQuery.of(c).size.width * .75),
-                        decoration: BoxDecoration(
-                            color: m.mine ? appAccentColor : appSurfaceColor,
-                            borderRadius: BorderRadius.circular(18),
-                            border: m.mine
-                                ? null
-                                : Border.all(color: const Color(0xFFF0D5DC))),
-                        child: Text(m.text,
-                            style: TextStyle(
-                                color: m.mine ? Colors.white : appTextColor)),
-                      ),
-                    ),
-                ]),
-              ),
-              SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Row(children: [
-                    Expanded(
-                        child: TextField(
-                            controller: t,
-                            decoration: InputDecoration(
-                                hintText: 'Мессеж бичих...',
-                                filled: true,
-                                fillColor: appSurfaceColor,
-                                border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(30),
-                                    borderSide: BorderSide.none)))),
-                    const SizedBox(width: 8),
-                    IconButton.filled(
-                        style: IconButton.styleFrom(
-                            backgroundColor: appAccentColor),
-                        onPressed: _send,
-                        icon: const Icon(Icons.send)),
-                  ]),
-                ),
-              ),
-            ]),
           );
         },
       );

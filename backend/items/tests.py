@@ -17,6 +17,7 @@ from .models import (
     Post,
     PostComment,
     PostLike,
+    Suggestion,
 )
 from accounts.models import StudentProfile
 
@@ -96,6 +97,34 @@ class ItemApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         item = Item.objects.get(pk=response.data['id'])
         self.assertTrue(item.image)
+
+    def test_listing_includes_owner_profile_image(self):
+        image_buffer = BytesIO()
+        Image.new('RGB', (1, 1), color='blue').save(image_buffer, format='PNG')
+        item_image = SimpleUploadedFile(
+            'profile.png',
+            image_buffer.getvalue(),
+            content_type='image/png',
+        )
+
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                self.user.student_profile.image.save(
+                    'profile.png',
+                    item_image,
+                    save=True,
+                )
+                item = Item.objects.create(
+                    title='Зурагтай эзний зар',
+                    owner=self.user,
+                    owner_name='Зарын эзэн',
+                )
+                response = self.client.get(f'/api/items/{item.pk}/')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data['owner_image'].endswith(
+            '/media/profiles/profile.png'
+        ))
 
     def test_only_listing_owner_can_delete_it(self):
         item = Item.objects.create(
@@ -189,6 +218,34 @@ class PostApiTests(APITestCase):
         self.assertEqual(list_response.data[0]['text'], 'Хамт бэлдье')
         self.assertEqual(list_response.data[0]['author_name'], 'Тест Оюутан')
         self.assertEqual(list_response.data[0]['author_code'], 'STU24001')
+
+    def test_posts_include_author_profile_image(self):
+        image_buffer = BytesIO()
+        Image.new('RGB', (1, 1), color='blue').save(image_buffer, format='PNG')
+        profile_image = SimpleUploadedFile(
+            'profile.png',
+            image_buffer.getvalue(),
+            content_type='image/png',
+        )
+
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                self.user.student_profile.image.save(
+                    'profile.png',
+                    profile_image,
+                    save=True,
+                )
+                self.client.force_authenticate(user=self.user)
+                response = self.client.post(
+                    '/api/posts/',
+                    {'text': 'Зурагтай зохиогч', 'category': 'Асуулт'},
+                    format='json',
+                )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(response.data['author_image'].endswith(
+            '/media/profiles/profile.png'
+        ))
 
     def test_creating_post_requires_authentication(self):
         response = self.client.post(
@@ -338,6 +395,14 @@ class PostApiTests(APITestCase):
             PostComment.objects.get(pk=commented.data['id']).text,
             'Сайн байна',
         )
+        reloaded_posts = self.client.get('/api/posts/')
+        reloaded_post = next(
+            result for result in reloaded_posts.data
+            if result['id'] == post.id
+        )
+        self.assertEqual(reloaded_post['like_count'], 1)
+        self.assertTrue(reloaded_post['liked_by_me'])
+        self.assertEqual(reloaded_post['comments'][0]['text'], 'Сайн байна')
         self.assertEqual(
             Notification.objects.filter(recipient=self.user).count(),
             2,
@@ -377,3 +442,45 @@ class PostApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertFalse(Notification.objects.exists())
+
+
+class SuggestionApiTests(APITestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='STU24003',
+            password='test-password',
+        )
+
+    def test_authenticated_suggestion_is_saved_and_publicly_listed(self):
+        self.client.force_authenticate(user=self.user)
+        create_response = self.client.post(
+            '/api/suggestions/',
+            {'text': 'Лабораторийн цагаа нэмэгдүүлнэ үү.'},
+            format='json',
+        )
+
+        self.assertEqual(
+            create_response.status_code,
+            status.HTTP_201_CREATED,
+            create_response.data,
+        )
+        suggestion = Suggestion.objects.get(pk=create_response.data['id'])
+        self.assertEqual(suggestion.text, 'Лабораторийн цагаа нэмэгдүүлнэ үү.')
+        self.assertFalse(hasattr(suggestion, 'author'))
+
+        self.client.force_authenticate(user=None)
+        list_response = self.client.get('/api/suggestions/')
+        self.assertEqual(list_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            list_response.data[0]['text'],
+            'Лабораторийн цагаа нэмэгдүүлнэ үү.',
+        )
+
+    def test_creating_suggestion_requires_authentication(self):
+        response = self.client.post(
+            '/api/suggestions/',
+            {'text': 'Нэвтрэхгүй санал'},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)

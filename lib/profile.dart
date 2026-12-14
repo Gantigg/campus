@@ -16,7 +16,8 @@ PopupMenuItem<_ProfileMenuAction> _profileMenuItem({
   required String subtitle,
   Widget? trailing,
   bool destructive = false,
-}) => PopupMenuItem(
+}) =>
+    PopupMenuItem(
       key: action == _ProfileMenuAction.toggleTheme
           ? const ValueKey('profile-theme-menu-item')
           : null,
@@ -83,87 +84,101 @@ class ProfileTab extends StatefulWidget {
 }
 
 class _ProfileTabState extends State<ProfileTab> {
+  final _sectionSearchController = TextEditingController();
   String selectedTab = 'mine';
+  String _sectionQuery = '';
+
+  @override
+  void dispose() {
+    _sectionSearchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: app,
         builder: (c, _) {
           final u = app.me!;
-          final mine = app.items.where((i) => i.owner == u).toList();
-          final saved = app.favs.where((i) => i.owner != u).toList();
-          final myPosts = app.posts.where((p) => p.author == u).toList();
-          Widget stat(String n, String l) => Expanded(
+          final isWidgetTest = WidgetsBinding.instance.runtimeType
+              .toString()
+              .contains('TestWidgets');
+          final mine = app.items
+              .where((i) => i.owner != null && i.owner!.code == u.code)
+              .toList();
+          final saved = app.favs
+              .where((i) => i.owner != null && i.owner!.code != u.code)
+              .toList();
+          final savedJobIndices = <int>[
+            for (var index = 0; index < jobs.length; index++)
+              if (app.saved.contains(jobs[index].id)) index,
+          ];
+          final myPosts =
+              app.posts.where((p) => p.author.code == u.code).toList();
+          final query = _sectionQuery.trim().toLowerCase();
+          bool matchesItem(Item item) =>
+              query.isEmpty ||
+              item.name.toLowerCase().contains(query) ||
+              item.desc.toLowerCase().contains(query) ||
+              item.price.toLowerCase().contains(query);
+          bool matchesJob(Job job) =>
+              query.isEmpty ||
+              job.title.toLowerCase().contains(query) ||
+              job.company.toLowerCase().contains(query) ||
+              job.pay.toLowerCase().contains(query) ||
+              job.category.toLowerCase().contains(query);
+          final visibleMine = mine.where(matchesItem).toList();
+          final visibleSaved = saved.where(matchesItem).toList();
+          final visibleSavedJobs = savedJobIndices
+              .where((index) => matchesJob(jobs[index]))
+              .toList();
+          final visiblePosts = myPosts
+              .where((post) =>
+                  query.isEmpty ||
+                  post.text.toLowerCase().contains(query) ||
+                  post.category.toLowerCase().contains(query))
+              .toList();
+          Widget stat(String count, String label, IconData icon, String key) =>
+              Expanded(
                 child: Column(
                   children: [
-                    Align(
-                      alignment: Alignment.topLeft,
-                      child: Container(
-                        width: 42,
-                        height: 42,
-                        padding: const EdgeInsets.all(3),
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                        child: ClipOval(
-                          child: Image.asset(
-                            'assets/mandakh_logo_white.png',
-                            fit: BoxFit.contain,
-
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
                     Container(
-                      width: 108,
-                      height: 108,
-                      padding: const EdgeInsets.all(4),
+                      key: ValueKey(key),
+                      width: 52,
+                      height: 52,
                       decoration: BoxDecoration(
+                        color: appSoftColor,
                         shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            const Color(0xFFFFD4E1),
-                            appAccentColor,
-                            const Color(0xFFFFE6EC),
-                          ],
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withAlpha(45),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
                       ),
-                      child: Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                        child: ClipOval(child: avatar(u, r: 46)),
-                      ),
+                      child: Icon(icon, color: appAccentColor, size: 25),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     Text(
-                      n,
+                      count,
                       style: TextStyle(
-                        fontSize: 22,
+                        fontSize: 20,
                         fontWeight: FontWeight.w800,
-                        color: app.isDarkMode ? const Color(0xFFE0A0B2) : kDark,
+                        color: appTextColor,
                       ),
                     ),
-            Text(l, style: TextStyle(fontSize: 12, color: appMutedTextColor)),
+                    const SizedBox(height: 2),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: appMutedTextColor,
+                      ),
+                    ),
                   ],
                 ),
               );
           Widget row(Item i, String sub) => ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
                 leading: CircleAvatar(
                   backgroundColor: appSoftColor,
+                  radius: 25,
                   backgroundImage: i.img != null
                       ? MemoryImage(i.img!)
                       : i.imageUrl != null
@@ -173,10 +188,161 @@ class _ProfileTabState extends State<ProfileTab> {
                       ? Text(i.emoji.isEmpty ? '📦' : i.emoji)
                       : null,
                 ),
-                title: Text(i.name),
-                subtitle: Text(sub),
-        onTap: () =>
-            Navigator.push(c, MaterialPageRoute(builder: (_) => ItemPage(i))),
+                title: Text(
+                  i.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: appTextColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  sub,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: appMutedTextColor),
+                ),
+                onTap: () => Navigator.push(
+                  c,
+                  MaterialPageRoute(builder: (_) => ItemPage(i)),
+                ),
+              );
+          Widget itemCard(Item item, String subtitle) => Container(
+                margin: const EdgeInsets.only(bottom: 9),
+                decoration: cardBox(),
+                clipBehavior: Clip.antiAlias,
+                child: Material(
+                  color: Colors.transparent,
+                  child: row(item, subtitle),
+                ),
+              );
+          Widget savedJobCard(int index) {
+            final job = jobs[index];
+            return Container(
+              key: ValueKey('profile-saved-job-$index'),
+              margin: const EdgeInsets.only(bottom: 9),
+              decoration: cardBox(),
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+                leading: Container(
+                  width: 48,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: appSoftColor,
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Icon(
+                    Icons.work_outline_rounded,
+                    color: appAccentColor,
+                  ),
+                ),
+                title: Text(
+                  job.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: appTextColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  '${job.category} · ${job.company} · ${job.pay}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: appMutedTextColor),
+                ),
+                trailing: IconButton(
+                  key: ValueKey('profile-remove-saved-job-$index'),
+                  tooltip: 'Хадгалснаас хасах',
+                  onPressed: () async {
+                    try {
+                      await app.setJobSaved(job.id, false);
+                    } on Exception catch (error) {
+                      if (c.mounted) {
+                        ScaffoldMessenger.of(c).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Хадгалсан зараас хасаж чадсангүй: $error',
+                            ),
+                          ),
+                        );
+                      }
+                    }
+                  },
+                  icon: Icon(
+                    Icons.bookmark_remove_outlined,
+                    color: appAccentColor,
+                  ),
+                ),
+              ),
+            );
+          }
+
+          String sectionHint = switch (selectedTab) {
+            'mine' => 'Зараа хайх...',
+            'posts' => 'Нийтлэл хайх...',
+            _ => 'Хадгалсан зараас хайх...',
+          };
+          Widget sectionTab({
+            required String tab,
+            required String label,
+            required IconData icon,
+            Key? key,
+            Key? labelKey,
+          }) =>
+              Expanded(
+                child: InkWell(
+                  key: key,
+                  borderRadius: BorderRadius.circular(13),
+                  onTap: () {
+                    setState(() {
+                      selectedTab = tab;
+                      _sectionQuery = '';
+                      _sectionSearchController.clear();
+                    });
+                  },
+                  child: Container(
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: selectedTab == tab
+                          ? appAccentColor
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            icon,
+                            size: 16,
+                            color: selectedTab == tab
+                                ? Colors.white
+                                : appMutedTextColor,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            label,
+                            key: labelKey,
+                            style: TextStyle(
+                              color: selectedTab == tab
+                                  ? Colors.white
+                                  : appMutedTextColor,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               );
           return ListView(
             padding: EdgeInsets.zero,
@@ -191,6 +357,24 @@ class _ProfileTabState extends State<ProfileTab> {
                 ),
                 child: Stack(
                   children: [
+                    Positioned(
+                      top: 48,
+                      right: 4,
+                      child: IgnorePointer(
+                        child: SizedBox(
+                          key: const ValueKey('profile-santa-size'),
+                          width: 168,
+                          height: 168,
+                          child: Lottie.asset(
+                            'assets/Santa Swing.json',
+                            key: const ValueKey('profile-santa-lottie'),
+                            fit: BoxFit.contain,
+                            repeat: true,
+                            animate: !isWidgetTest,
+                          ),
+                        ),
+                      ),
+                    ),
                     Column(
                       children: [
                         Align(
@@ -198,17 +382,17 @@ class _ProfileTabState extends State<ProfileTab> {
                           child: Container(
                             width: 42,
                             height: 42,
-                            padding: const EdgeInsets.all(3),
+                            padding: const EdgeInsets.all(4),
                             decoration: const BoxDecoration(
-                              color: Colors.white,
+                              color: kPri,
                               shape: BoxShape.circle,
                             ),
                             child: ClipOval(
-                              child: Image.network(
-                                'https://cdn.greensoft.mn/uploads/site/883/photos/block/38857_20201027152420_ab74ab6c05f0982361cae703d98810e9.png',
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) =>
-                                    const Icon(Icons.school, color: kPri),
+                              child: Image.asset(
+                                'assets/mandakh_logo_white.png',
+                                key: const ValueKey(
+                                    'mandakh-white-logo-profile'),
+                                fit: BoxFit.contain,
                               ),
                             ),
                           ),
@@ -294,27 +478,6 @@ class _ProfileTabState extends State<ProfileTab> {
                     ),
                     Positioned(
                       top: 0,
-                      left: -12,
-                      child: IgnorePointer(
-                        child: SizedBox(
-                          width: 230,
-                          height: 230,
-                          child: Transform.flip(
-                            flipX: true,
-                            child: Lottie.asset(
-                              'assets/Christmas wind chimes.json',
-                              fit: BoxFit.contain,
-                              repeat: true,
-                              animate: !WidgetsBinding.instance.runtimeType
-                                  .toString()
-                                  .contains('TestWidgets'),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 0,
                       right: 0,
                       child: PopupMenuButton<_ProfileMenuAction>(
                         tooltip: 'Профайлын сонголтууд',
@@ -327,7 +490,8 @@ class _ProfileTabState extends State<ProfileTab> {
                           borderRadius: BorderRadius.circular(20),
                           side: BorderSide(color: appSoftColor),
                         ),
-                    icon: const Icon(Icons.menu_rounded, color: Colors.white),
+                        icon:
+                            const Icon(Icons.menu_rounded, color: Colors.white),
                         onSelected: (action) {
                           if (action == _ProfileMenuAction.edit) {
                             editProfile(c);
@@ -351,7 +515,8 @@ class _ProfileTabState extends State<ProfileTab> {
                                 ? Icons.dark_mode_rounded
                                 : Icons.light_mode_rounded,
                             title: 'Бараан горим',
-                        subtitle: app.isDarkMode ? 'Асаалттай' : 'Унтраалттай',
+                            subtitle:
+                                app.isDarkMode ? 'Асаалттай' : 'Унтраалттай',
                             trailing: Icon(
                               app.isDarkMode
                                   ? Icons.toggle_on_rounded
@@ -376,13 +541,31 @@ class _ProfileTabState extends State<ProfileTab> {
               ),
               Container(
                 margin: const EdgeInsets.all(16),
-                padding: const EdgeInsets.symmetric(vertical: 14),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
                 decoration: cardBox(),
                 child: Row(
                   children: [
-                    stat('${mine.length}', 'Миний зар'),
-                    stat('${app.favs.length}', 'Хадгалсан'),
-                    stat('${myPosts.length}', 'Нийтлэл'),
+                    stat(
+                      '${mine.length}',
+                      'Миний зар',
+                      Icons.storefront_outlined,
+                      'profile-stat-mine',
+                    ),
+                    Container(width: 1, height: 62, color: appSoftColor),
+                    stat(
+                      '${saved.length + savedJobIndices.length}',
+                      'Хадгалсан',
+                      Icons.bookmark_border_rounded,
+                      'profile-stat-saved',
+                    ),
+                    Container(width: 1, height: 62, color: appSoftColor),
+                    stat(
+                      '${myPosts.length}',
+                      'Нийтлэл',
+                      Icons.article_outlined,
+                      'profile-stat-posts',
+                    ),
                   ],
                 ),
               ),
@@ -395,86 +578,46 @@ class _ProfileTabState extends State<ProfileTab> {
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF2E9EC),
+                        color: appSoftColor,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Row(
                         children: [
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () => setState(() => selectedTab = 'mine'),
-                              child: Container(
-                                height: 42,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: selectedTab == 'mine'
-                                      ? Colors.white
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(12),
-                                  boxShadow: selectedTab == 'mine'
-                                      ? const [
-                                          BoxShadow(
-                                            color: Color(0x1A5E011C),
-                                            blurRadius: 5,
-                                          ),
-                                        ]
-                                      : null,
-                                ),
-                                child: Text(
-                                  'Зарууд',
-                                  style: TextStyle(
-                                    color: selectedTab == 'mine' ? kPri : kInk,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ),
+                          sectionTab(
+                            tab: 'mine',
+                            label: 'Зарууд',
+                            icon: Icons.storefront_outlined,
                           ),
-                          Expanded(
-                            child: GestureDetector(
-                          onTap: () => setState(() => selectedTab = 'posts'),
-                              child: Container(
-                                height: 42,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: selectedTab == 'posts'
-                                      ? Colors.white
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  'Нийтлэл',
-                                  style: TextStyle(
-                                    color: selectedTab == 'posts' ? kPri : kInk,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ),
+                          sectionTab(
+                            tab: 'posts',
+                            label: 'Нийтлэл',
+                            icon: Icons.article_outlined,
+                            key: const ValueKey('profile-tab-posts'),
+                            labelKey: const ValueKey('profile-posts-label'),
                           ),
-                          Expanded(
-                            child: GestureDetector(
-                          onTap: () => setState(() => selectedTab = 'saved'),
-                              child: Container(
-                                height: 42,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: selectedTab == 'saved'
-                                      ? Colors.white
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  'Хадгалсан',
-                                  style: TextStyle(
-                                    color: selectedTab == 'saved' ? kPri : kInk,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ),
+                          sectionTab(
+                            tab: 'saved',
+                            label: 'Хадгалсан',
+                            icon: Icons.bookmark_border_rounded,
+                            key: const ValueKey('profile-tab-saved'),
+                            labelKey: const ValueKey('profile-saved-label'),
                           ),
                         ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SearchBar(
+                      key: const ValueKey('profile-section-search'),
+                      controller: _sectionSearchController,
+                      hintText: sectionHint,
+                      leading: const Icon(Icons.search_rounded),
+                      onChanged: (value) =>
+                          setState(() => _sectionQuery = value),
+                      backgroundColor:
+                          WidgetStatePropertyAll(appRaisedSurfaceColor),
+                      elevation: const WidgetStatePropertyAll(0),
+                      padding: const WidgetStatePropertyAll(
+                        EdgeInsets.symmetric(horizontal: 14),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -493,18 +636,11 @@ class _ProfileTabState extends State<ProfileTab> {
                     if (selectedTab == 'mine' &&
                         !app.itemsLoading &&
                         app.itemsError == null &&
-                        mine.isEmpty)
+                        visibleMine.isEmpty)
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.fromLTRB(20, 36, 20, 28),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(
-                            color: kPri.withAlpha(70),
-                            style: BorderStyle.solid,
-                          ),
-                        ),
+                        decoration: cardBox(),
                         child: Column(
                           children: [
                             Container(
@@ -521,38 +657,42 @@ class _ProfileTabState extends State<ProfileTab> {
                               ),
                             ),
                             const SizedBox(height: 16),
-                            const Text(
-                              'Одоогоор зар алга',
+                            Text(
+                              mine.isEmpty
+                                  ? 'Одоогоор зар алга'
+                                  : 'Хайлтаар зар олдсонгүй',
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800,
-                                color: kInk,
+                                color: appTextColor,
                               ),
                             ),
-                            const SizedBox(height: 6),
-                            const Text(
-                              'Хэрэглэхүй ном, хэрэглээний зүйлийг\nуюулж зар эхлүүлээрэй',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.black54),
-                            ),
-                            const SizedBox(height: 16),
-                            FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: kPri,
-                                minimumSize: const Size(220, 48),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
+                            if (mine.isEmpty && query.isEmpty) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                'Хэрэглэхээ больсон зүйлээ зарж эхлүүлээрэй',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: appMutedTextColor),
+                              ),
+                              const SizedBox(height: 16),
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: kPri,
+                                  minimumSize: const Size(220, 48),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
                                 ),
+                                onPressed: () => addItemSheet(c),
+                                icon: const Icon(Icons.add),
+                                label: const Text('Анхны зар нэмэх'),
                               ),
-                              onPressed: () => addItemSheet(c),
-                              icon: const Icon(Icons.add),
-                              label: const Text('Анхны зар нэмэх'),
-                            ),
+                            ],
                           ],
                         ),
                       ),
                     if (selectedTab == 'mine')
-                      for (final i in mine) row(i, i.price),
+                      for (final i in visibleMine) itemCard(i, i.price),
                     if (selectedTab == 'posts' &&
                         app.postsLoading &&
                         app.posts.isEmpty)
@@ -568,107 +708,138 @@ class _ProfileTabState extends State<ProfileTab> {
                     if (selectedTab == 'posts' &&
                         !app.postsLoading &&
                         app.postsError == null &&
-                        myPosts.isEmpty)
-                      const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(30),
-                          child: Text('Нийтлэл байхгүй'),
+                        visiblePosts.isEmpty)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(24),
+                        decoration: cardBox(),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.article_outlined,
+                              color: appAccentColor,
+                              size: 30,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              myPosts.isEmpty
+                                  ? 'Нийтлэл байхгүй'
+                                  : 'Хайлтаар нийтлэл олдсонгүй',
+                              style: TextStyle(
+                                color: appTextColor,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     if (selectedTab == 'posts')
-                      for (final post in myPosts)
+                      for (final post in visiblePosts)
                         Container(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.all(14),
+                          margin: const EdgeInsets.only(bottom: 9),
                           decoration: cardBox(),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: kSoft,
-                                      borderRadius: BorderRadius.circular(99),
-                                    ),
-                                    child: Text(
-                                      '#${post.category}',
-                                      style: const TextStyle(
-                                        color: kPri,
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  Text(
-                                    '${post.likeCount} ♡ · '
-                                    '${post.comments.length} сэтгэгдэл',
-                                    style: const TextStyle(
-                                      color: Colors.black54,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
+                          clipBehavior: Clip.antiAlias,
+                          child: Material(
+                            color: Colors.transparent,
+                            child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 3,
                               ),
-                              if (post.text.isNotEmpty) ...[
-                                const SizedBox(height: 10),
-                                Text(post.text),
-                              ],
-                          if (post.imageUrl != null || post.img != null) ...[
-                                const SizedBox(height: 10),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: post.img != null
-                                      ? Image.memory(
-                                          post.img!,
-                                          width: double.infinity,
-                                          height: 180,
-                                          fit: BoxFit.cover,
-                                        )
-                                      : Image.network(
-                                          post.imageUrl!,
-                                          width: double.infinity,
-                                          height: 180,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) =>
-                                              const SizedBox(
-                                            height: 80,
-                                            child: Icon(
-                                              Icons.broken_image_outlined,
-                                            ),
-                                          ),
-                                        ),
+                              leading: CircleAvatar(
+                                radius: 25,
+                                backgroundColor: appSoftColor,
+                                backgroundImage: post.img != null
+                                    ? MemoryImage(post.img!)
+                                    : post.imageUrl != null
+                                        ? NetworkImage(post.imageUrl!)
+                                        : null,
+                                child: post.img == null && post.imageUrl == null
+                                    ? Icon(
+                                        Icons.article_outlined,
+                                        color: appAccentColor,
+                                      )
+                                    : null,
+                              ),
+                              title: Text(
+                                post.text.isEmpty
+                                    ? '${post.category} нийтлэл'
+                                    : post.text,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: appTextColor,
+                                  fontWeight: FontWeight.w700,
                                 ),
-                              ],
-                            ],
+                              ),
+                              subtitle: Text(
+                                '${post.category} · ${post.likeCount} ♡ · '
+                                '${post.comments.length} сэтгэгдэл',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: appMutedTextColor),
+                              ),
+                            ),
                           ),
                         ),
+                    if (selectedTab == 'saved' &&
+                        ((app.itemsLoading &&
+                                app.items.isEmpty &&
+                                visibleSaved.isEmpty) ||
+                            app.savedJobsLoading) &&
+                        savedJobIndices.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(28),
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                    if (selectedTab == 'saved' && app.itemsError != null)
+                      _ProfileLoadError(
+                        message: app.itemsError!,
+                        onRetry: () => unawaited(app.loadItems(force: true)),
+                      ),
+                    if (selectedTab == 'saved' && app.savedJobsError != null)
+                      _ProfileLoadError(
+                        message: app.savedJobsError!,
+                        onRetry: () => unawaited(
+                          app.loadSavedJobs(force: true),
+                        ),
+                      ),
+                    if (selectedTab == 'saved' &&
+                        !app.itemsLoading &&
+                        !app.savedJobsLoading &&
+                        app.itemsError == null &&
+                        app.savedJobsError == null &&
+                        visibleSaved.isEmpty &&
+                        visibleSavedJobs.isEmpty)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(24),
+                        decoration: cardBox(),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.bookmark_border_rounded,
+                              color: appAccentColor,
+                              size: 30,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              saved.isEmpty && savedJobIndices.isEmpty
+                                  ? 'Хадгалсан зар алга'
+                                  : 'Хайлтаар зар олдсонгүй',
+                              style: TextStyle(
+                                color: appTextColor,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     if (selectedTab == 'saved')
-                      if (app.itemsLoading && app.items.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.all(28),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      else if (app.itemsError != null)
-                        _ProfileLoadError(
-                          message: app.itemsError!,
-                          onRetry: () => unawaited(app.loadItems(force: true)),
-                        )
-                      else if (saved.isEmpty)
-                        const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(30),
-                            child: Text('Хадгалсан зар алга'),
-                          ),
-                        )
-                      else
-                        for (final i in saved)
-                          row(i, '${i.owner.name} · ${i.price}'),
+                      for (final index in visibleSavedJobs) savedJobCard(index),
+                    if (selectedTab == 'saved')
+                      for (final i in visibleSaved)
+                        itemCard(i, '${i.owner.name} · ${i.price}'),
                   ],
                 ),
               ),
@@ -765,8 +936,7 @@ class _RotatingQuoteCardState extends State<_RotatingQuoteCard> {
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
               transitionBuilder: (child, animation) {
-            final slide =
-                Tween<Offset>(
+                final slide = Tween<Offset>(
                   begin: const Offset(0, 0.18),
                   end: Offset.zero,
                 ).animate(
@@ -822,7 +992,8 @@ void editProfile(BuildContext context) {
           required IconData icon,
           required TextEditingController controller,
           int maxLines = 1,
-        }) => Column(
+        }) =>
+            Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
@@ -1173,9 +1344,8 @@ void editProfile(BuildContext context) {
                       }
                     }
                     if (!ctx.mounted) return;
-                    u.name = name.text.trim().isEmpty
-                        ? u.name
-                        : name.text.trim();
+                    u.name =
+                        name.text.trim().isEmpty ? u.name : name.text.trim();
                     u.bio = bio.text.trim();
                     if (u.role == 'student' && selectedFaculty != null) {
                       final faculty = selectedFaculty == 'Бусад'

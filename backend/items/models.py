@@ -121,6 +121,17 @@ class PostComment(models.Model):
         ordering = ['created_at']
 
 
+class Suggestion(models.Model):
+    text = models.TextField(max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.text[:80]
+
+
 class ChatMessage(models.Model):
     sender = models.ForeignKey(
         settings.AUTH_USER_MODEL,
