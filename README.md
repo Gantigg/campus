@@ -33,9 +33,9 @@ Flutter болон Python суулгасан байна.
 - Render Free web service 15 минут хүсэлтгүй үед унтарч, дараагийн хүсэлт дээр дахин асахад ойролцоогоор нэг минут зарцуулж болно.
 - Render Free Postgres 30 хоногийн дараа дуусдаг тул энэ тохиргоо гаднын Neon Free Postgres ашиглана. Neon-оос PostgreSQL connection string авч Render Blueprint-ийн `DATABASE_URL` хувьсагчид оруулна.
 - Render Free service-ийн локал диск түр байдаг тул зураг хадгалахад Cloudinary Free ашиглана. Cloudinary-ийн `CLOUDINARY_URL`-ийг Render-ийн тохиргоонд оруулна.
-- Бүртгэлийн баталгаажуулах имэйл явуулахад Resend API түлхүүр болон Resend-д баталгаажуулсан sender хаяг хэрэгтэй. Үнэгүй багц өдөрт 100 хүртэл имэйл илгээдэг. `RESEND_API_KEY` ба `DEFAULT_FROM_EMAIL`-ийг Render-ийн нууц environment variables-д оруулна. API түлхүүрийг GitHub-д бүү commit хий.
+- Бүртгэлийн баталгаажуулах имэйлд Brevo API ашиглана. Өөрийн domain байхгүй байсан ч Brevo-д sender email-ээ нэмээд тухайн хаяг руу ирсэн баталгаажуулах кодоор баталгаажуулж болно. Sender domain-ээ DNS-ээр баталгаажуулаагүй үед хүргэлтэд анхааруулга гарч болзошгүй. Brevo API түлхүүр (`BREVO_API_KEY`) болон баталгаажуулсан sender хаяг (`DEFAULT_FROM_EMAIL`)-ийг Render-ийн нууц environment variables-д оруулна. API түлхүүрийг GitHub-д бүү commit хий.
 
-Blueprint тохируулах үед `DATABASE_URL`, `CLOUDINARY_URL`, `RESEND_API_KEY`, `DEFAULT_FROM_EMAIL`-ийг бөглөж, deployment log-д build/start амжилттай болсныг шалгана. Үнэгүй хувилбар туршилт, жижиг хэрэглээнд зориулагдсан; Render-ийн 15 минутын унтралт, Neon/Cloudinary/Resend-ийн үнэгүй хэрэглээний хязгаарыг тооцоолно.
+Blueprint тохируулах үед `DATABASE_URL`, `CLOUDINARY_URL`, `BREVO_API_KEY`, `DEFAULT_FROM_EMAIL`-ийг бөглөж, deployment log-д build/start амжилттай болсныг шалгана. Brevo API нь HTTPS ашигладаг тул Render Free-ийн SMTP холболтын хязгаарлалтаас хамаарахгүй. Үнэгүй хувилбар туршилт, жижиг хэрэглээнд зориулагдсан; Render-ийн 15 минутын унтралт, Neon/Cloudinary/Brevo-ийн үнэгүй хэрэглээний хязгаарыг тооцоолно.
 
 ## Өгөгдөл ба API
 
