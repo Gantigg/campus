@@ -98,6 +98,38 @@ class ApiService {
     _decodeResponse(response);
   }
 
+  Future<void> requestPasswordReset({required String email}) async {
+    final response = await _client
+        .post(
+          _endpoint('auth/password-reset/request'),
+          headers: _headers,
+          body: jsonEncode({'email': email}),
+        )
+        .timeout(_timeout);
+    _decodeResponse(response);
+  }
+
+  Future<void> confirmPasswordReset({
+    required String email,
+    required String code,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    final response = await _client
+        .post(
+          _endpoint('auth/password-reset/confirm'),
+          headers: _headers,
+          body: jsonEncode({
+            'email': email,
+            'code': code,
+            'new_password': newPassword,
+            'confirm_password': confirmPassword,
+          }),
+        )
+        .timeout(_timeout);
+    _decodeResponse(response);
+  }
+
   Future<Map<String, dynamic>> login({
     required String studentCode,
     required String password,

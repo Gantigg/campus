@@ -7,6 +7,9 @@ import smtplib
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth import password_validation
+from django.core.cache import cache
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
 from django.db import transaction
 from rest_framework.exceptions import PermissionDenied
@@ -18,9 +21,11 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from anymail.exceptions import AnymailError
 
 from .models import (
     EmailVerification,
+    PasswordReset,
     PRESENCE_TIMEOUT,
     StudentProfile,
     TuitionBalance,
@@ -29,6 +34,8 @@ from .payment_serializers import TuitionBalanceSerializer
 from .school_info import SchoolInfoUnavailable, answer_school_question
 from .serializers import (
     LoginSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
     RegisterSerializer,
     StudentDirectorySerializer,
     UserProfileSerializer,
@@ -36,6 +43,12 @@ from .serializers import (
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
+EMAIL_DELIVERY_ERRORS = (
+    OSError,
+    smtplib.SMTPException,
+    ValueError,
+    AnymailError,
+)
 
 
 class RegisterView(generics.CreateAPIView):
@@ -67,7 +80,7 @@ class RegisterView(generics.CreateAPIView):
                 recipient_list=[user.email],
                 fail_silently=False,
             )
-        except (OSError, smtplib.SMTPException, ValueError):
+        except EMAIL_DELIVERY_ERRORS:
             logger.exception(
                 'Verification email delivery failed for user id %s',
                 user.pk,
@@ -97,7 +110,7 @@ class RegisterView(generics.CreateAPIView):
 
         try:
             self._send_verification(user)
-        except (OSError, smtplib.SMTPException, ValueError):
+        except EMAIL_DELIVERY_ERRORS:
             return Response(
                 {
                     'detail': (
@@ -128,7 +141,7 @@ class RegisterView(generics.CreateAPIView):
             raise serializers.ValidationError(serializer.errors)
         try:
             self.perform_create(serializer)
-        except (OSError, smtplib.SMTPException, ValueError):
+        except EMAIL_DELIVERY_ERRORS:
             return Response(
                 {
                     'detail': (
@@ -218,12 +231,158 @@ class ResendVerificationView(APIView):
                 {
                     'detail': (
                         'Баталгаажуулах имэйл илгээж чадсангүй. '
-                        'Gmail SMTP тохиргоог шалгана уу.'
+                        'Имэйл үйлчилгээний тохиргоог шалгана уу.'
                     )
                 },
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         return Response({'detail': 'Шинэ баталгаажуулах код илгээлээ.'})
+
+
+class PasswordResetRequestView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data['email'].strip().lower()
+        request_key = (
+            'password-reset-request:'
+            + hashlib.sha256(email.encode()).hexdigest()
+        )
+        if not cache.add(request_key, True, timeout=60):
+            return Response(
+                {'detail': 'Дахин код хүсэхээсээ өмнө нэг минут хүлээнэ үү.'},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+        if user is None:
+            return Response(
+                {
+                    'detail': (
+                        'Хэрэв энэ имэйл бүртгэлтэй бол баталгаажуулах код '
+                        'илгээгдэнэ.'
+                    )
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        code = f'{secrets.randbelow(1_000_000):06d}'
+        reset, _ = PasswordReset.objects.update_or_create(
+            user=user,
+            defaults={
+                'code_hash': hashlib.sha256(code.encode()).hexdigest(),
+                'expires_at': timezone.now() + timedelta(minutes=10),
+                'attempts': 0,
+            },
+        )
+        try:
+            send_mail(
+                subject='Campus Hub нууц үг сэргээх код',
+                message=(
+                    f'Нууц үг сэргээх баталгаажуулах код: {code}\n'
+                    'Энэ код 10 минутын дараа хүчингүй болно.'
+                ),
+                from_email=None,
+                recipient_list=[user.email],
+                fail_silently=False,
+            )
+        except EMAIL_DELIVERY_ERRORS:
+            logger.exception(
+                'Password reset email delivery failed for user id %s',
+                user.pk,
+            )
+            reset.delete()
+            cache.delete(request_key)
+            return Response(
+                {
+                    'detail': (
+                        'Код илгээж чадсангүй. Имэйл тохиргоог шалгаад '
+                        'дахин оролдоно уу.'
+                    )
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response(
+            {
+                'detail': (
+                    'Хэрэв энэ имэйл бүртгэлтэй бол баталгаажуулах код '
+                    'илгээгдэнэ.'
+                )
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data['email'].strip().lower()
+        code = serializer.validated_data['code']
+        new_password = serializer.validated_data['new_password']
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+        if user is None:
+            return Response(
+                {'detail': 'Код буруу эсвэл хугацаа дууссан байна.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            reset = PasswordReset.objects.get(user=user)
+        except PasswordReset.DoesNotExist:
+            return Response(
+                {'detail': 'Код буруу эсвэл хугацаа дууссан байна.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if reset.is_expired():
+            reset.delete()
+            return Response(
+                {'detail': 'Кодын хугацаа дууссан. Шинэ код хүснэ үү.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if reset.attempts >= 5:
+            return Response(
+                {'detail': 'Хэт олон оролдлого. Шинэ код хүснэ үү.'},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+        code_hash = hashlib.sha256(code.encode()).hexdigest()
+        if code_hash != reset.code_hash:
+            reset.attempts += 1
+            reset.save(update_fields=['attempts'])
+            return Response(
+                {'detail': 'Код буруу байна.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not (
+            any(char.isupper() for char in new_password)
+            and any(char.islower() for char in new_password)
+            and any(char.isdigit() for char in new_password)
+        ):
+            return Response(
+                {
+                    'detail': (
+                        'Нууц үг том, жижиг англи үсэг болон тоо '
+                        'агуулсан байх ёстой.'
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            password_validation.validate_password(new_password, user)
+        except DjangoValidationError as error:
+            return Response(
+                {'detail': error.messages},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        with transaction.atomic():
+            user.set_password(new_password)
+            user.save(update_fields=['password'])
+            reset.delete()
+        return Response({'detail': 'Нууц үг амжилттай шинэчлэгдлээ.'})
 
 
 class LoginView(TokenObtainPairView):

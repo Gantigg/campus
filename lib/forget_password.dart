@@ -1,11 +1,10 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'api_service.dart';
 import 'login.dart';
-import 'password_validation.dart';
 import 'password_requirements.dart';
+import 'password_validation.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -15,22 +14,21 @@ class ForgotPasswordScreen extends StatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  final TextEditingController _identifierController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController();
-  final TextEditingController _confirmPasswordController =
-      TextEditingController();
+  final _api = ApiService();
+  final _emailController = TextEditingController();
+  final _codeController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
 
-  bool obscurePassword = true;
-  bool obscureConfirmPassword = true;
+  bool _codeRequested = false;
   bool _isLoading = false;
-
-  static const Color wine3 = kDeep;
-  static const Color darkText = kInk;
-  static const Color inputFillColor = kSoft;
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
 
   @override
   void dispose() {
-    _identifierController.dispose();
+    _emailController.dispose();
+    _codeController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -42,328 +40,286 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: isError ? wine3 : const Color(0xFF1E6F50),
+        backgroundColor: isError ? kDeep : const Color(0xFF1E6F50),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
 
-  Future<void> _handleResetPassword() async {
-    final identifier = _identifierController.text.trim();
-    final password = _passwordController.text;
-    final confirmPassword = _confirmPasswordController.text;
-
-    if (identifier.isEmpty) {
-      _showMessage(
-          'Ð˜-Ð¼ÑÐ¹Ð» Ñ…Ð°ÑÐ³ ÑÑÐ²ÑÐ» ÑƒÑ‚Ð°ÑÐ½Ñ‹ Ð´ÑƒÐ³Ð°Ð°Ñ€аа Ð¾Ñ€ÑƒÑƒлна ÑƒÑƒ.');
+  Future<void> _requestCode() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      _showMessage('Бүртгэлтэй имэйл хаягаа зөв оруулна уу.');
       return;
     }
 
+    setState(() => _isLoading = true);
+    try {
+      await _api.requestPasswordReset(email: email);
+      if (!mounted) return;
+      setState(() => _codeRequested = true);
+      _showMessage(
+        'Хэрэв энэ имэйл бүртгэлтэй бол баталгаажуулах код илгээгдсэн. '
+        'Inbox болон Spam хавтсаа шалгана уу.',
+        isError: false,
+      );
+    } on ApiException catch (error) {
+      _showMessage(error.message);
+    } on Exception {
+      _showMessage('Сервертэй холбогдож чадсангүй. Дахин оролдоно уу.');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    final email = _emailController.text.trim();
+    final code = _codeController.text.trim();
+    final password = _passwordController.text;
+    final confirmPassword = _confirmPasswordController.text;
+
+    if (code.length != 6) {
+      _showMessage('Имэйлээр ирсэн 6 оронтой кодыг оруулна уу.');
+      return;
+    }
     final passwordError = validateNewPassword(password);
     if (passwordError != null) {
       _showMessage(passwordError);
       return;
     }
-
     if (password != confirmPassword) {
-      _showMessage(
-          'Ð¨Ð¸Ð½Ñ Ð½ÑƒÑƒÑ† үгүүд Ñ…Ð¾Ð¾Ñ€ондоо Ñ‚Ð°Ð°Ñ€Ð°Ñ…гүй байна.');
+      _showMessage('Шинэ нууц үг хоорондоо таарахгүй байна.');
       return;
     }
 
     setState(() => _isLoading = true);
-
     try {
-      // Ð¥ÑÑ€ÑÐ² AuthService Ð´ÑÑÑ€ resetPassword Ð¼ÐµÑ‚од Ð½ÑÐ¼ÑÑÐ½ бол ÑÐ½Ð´ Ð´ÑƒÑƒдна:
-      // final res = await AuthService.resetPassword(
-      //   identifier: identifier,
-      //   newPassword: password,
-      // );
-      await Future.delayed(const Duration(milliseconds: 600));
-
+      await _api.confirmPasswordReset(
+        email: email,
+        code: code,
+        newPassword: password,
+        confirmPassword: confirmPassword,
+      );
       if (!mounted) return;
-      _showMessage('ÐÑƒÑƒÑ† үг Ð°Ð¼Ð¶Ð¸Ð»Ñ‚Ñ‚ай ÑˆÐ¸Ð½ÑÑ‡Ð»ÑÐ³Ð´Ð»ÑÑ!',
-          isError: false);
-
+      _showMessage('Нууц үг амжилттай шинэчлэгдлээ.', isError: false);
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const SchoolLoginScreen()),
+        MaterialPageRoute(builder: (_) => const SchoolLoginScreen()),
       );
-    } catch (_) {
-      _showMessage('ÐÑƒÑƒÑ† үг ÑˆÐ¸Ð½ÑÑ‡Ð»ÑÑ…ÑÐ´ алдаа Ð³Ð°Ñ€лаа.');
+    } on ApiException catch (error) {
+      _showMessage(error.message);
+    } on Exception {
+      _showMessage('Сервертэй холбогдож чадсангүй. Дахин оролдоно уу.');
     } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _changeEmail() {
+    setState(() {
+      _codeRequested = false;
+      _codeController.clear();
+      _passwordController.clear();
+      _confirmPasswordController.clear();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.sizeOf(context).width;
-
     return Scaffold(
       backgroundColor: kSoft,
-      body: Stack(
-        children: [
-          Container(
-            width: double.infinity,
-            height: double.infinity,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [kInk, kPri, kSoft],
-                stops: [0, 0.38, 1],
-              ),
-            ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [kInk, kPri, kSoft],
+            stops: [0, 0.38, 1],
           ),
-          Positioned(
-            top: -110,
-            right: -85,
-            child: Container(
-              width: 270,
-              height: 270,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: kAcc.withValues(alpha: 0.18),
-              ),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 85, sigmaY: 85),
-                child: const SizedBox.expand(),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 30,
-            left: -100,
-            child: Container(
-              width: 280,
-              height: 280,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: kAcc.withValues(alpha: 0.12),
-              ),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 90, sigmaY: 90),
-                child: const SizedBox.expand(),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 92,
-            left: screenWidth * 0.24,
-            child: const Icon(Icons.auto_awesome, color: kAcc, size: 17),
-          ),
-          Positioned(
-            top: 104,
-            right: screenWidth * 0.2,
-            child: const Icon(Icons.auto_awesome, color: kAcc, size: 15),
-          ),
-          SafeArea(
-            child: SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: EdgeInsets.fromLTRB(
-                16,
-                24,
-                16,
-                MediaQuery.viewInsetsOf(context).bottom + 24,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.topCenter,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 108),
-                        child: _buildResetCard(),
-                      ),
-                      const Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: Center(child: AnimatedSnailMascot()),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildResetCard() {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(34),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(22, 28, 22, 26),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(34),
-          border: Border.all(color: kSoft, width: 1.2),
-          boxShadow: [
-            BoxShadow(
-              color: kPri.withValues(alpha: 0.13),
-              blurRadius: 34,
-              offset: const Offset(0, 16),
-            ),
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
-              blurRadius: 26,
-              offset: const Offset(0, 12),
-            ),
-          ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Ð¨Ð¸Ð½Ñ Ð½ÑƒÑƒÑ† үг Ò¯Ò¯ÑÐ³ÑÑ…',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: darkText,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Ð‘Ò¯Ñ€Ñ‚Ð³ÑÐ»Ñ‚ÑÐ¹ и-Ð¼ÑÐ¹Ð» ÑÑÐ²ÑÐ» ÑƒÑ‚Ð°ÑÐ½Ñ‹ Ð´ÑƒÐ³Ð°Ð°Ñ€ болон ÑˆÐ¸Ð½Ñ Ð½ÑƒÑƒÑ† Ò¯Ð³ÑÑ Ð¾Ñ€ÑƒÑƒлна ÑƒÑƒ.',
-              style: TextStyle(fontSize: 13, color: kAcc, height: 1.4),
-            ),
-            const SizedBox(height: 22),
-            _buildLabel('Ð˜-Ð¼ÑÐ¹Ð» / Ð£Ñ‚Ð°ÑÐ½Ñ‹ Ð´ÑƒÐ³Ð°Ð°Ñ€'),
-            const SizedBox(height: 8),
-            _buildTextField(
-              controller: _identifierController,
-              hintText: 'name@example.com ÑÑÐ²ÑÐ» 9911xxxx',
-              icon: Icons.person_outline_rounded,
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.next,
-            ),
-            const SizedBox(height: 20),
-            _buildLabel('Ð¨Ð¸Ð½Ñ Ð½ÑƒÑƒÑ† үг'),
-            const SizedBox(height: 8),
-            _buildTextField(
-              controller: _passwordController,
-              hintText: '8-20 Ñ‚ÑÐ¼Ð´ÑÐ³Ñ‚, Ñ‚ом/жижиг Ò¯ÑÑÐ³, Ñ‚оо',
-              icon: Icons.lock_outline_rounded,
-              inputFormatters: [LengthLimitingTextInputFormatter(20)],
-              isPassword: true,
-              obscureText: obscurePassword,
-              textInputAction: TextInputAction.next,
-              onTogglePassword: () {
-                setState(() {
-                  obscurePassword = !obscurePassword;
-                });
-              },
-            ),
-            const SizedBox(height: 12),
-            PasswordRequirements(
-              controller: _passwordController,
-              activeColor: kPri,
-              textColor: darkText,
-              mutedColor: kAcc,
-            ),
-            const SizedBox(height: 20),
-            _buildLabel('ÐÑƒÑƒÑ† үг Ð±Ð°Ñ‚Ð°Ð»Ð³Ð°Ð°Ð¶ÑƒÑƒÐ»Ð°Ñ…'),
-            const SizedBox(height: 8),
-            _buildTextField(
-              controller: _confirmPasswordController,
-              hintText:
-                  'Ð¨Ð¸Ð½Ñ Ð½ÑƒÑƒÑ† Ò¯Ð³ÑÑ Ð´Ð°Ð²Ñ‚ан Ð¾Ñ€ÑƒÑƒлна ÑƒÑƒ',
-              icon: Icons.lock_outline_rounded,
-              inputFormatters: [LengthLimitingTextInputFormatter(20)],
-              isPassword: true,
-              obscureText: obscureConfirmPassword,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _handleResetPassword(),
-              onTogglePassword: () {
-                setState(() {
-                  obscureConfirmPassword = !obscureConfirmPassword;
-                });
-              },
-            ),
-            const SizedBox(height: 8),
-            PasswordMatchHint(
-              passwordController: _passwordController,
-              confirmationController: _confirmPasswordController,
-              activeColor: kPri,
-              textColor: darkText,
-              mutedColor: kAcc,
-            ),
-            const SizedBox(height: 24),
-            Container(
-              width: double.infinity,
-              height: 50,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [kPri, kDark, kDeep]),
-                borderRadius: BorderRadius.circular(30),
-                boxShadow: [
-                  BoxShadow(
-                    color: kPri.withValues(alpha: 0.28),
-                    blurRadius: 18,
-                    offset: const Offset(0, 7),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Card(
+                  color: Colors.white,
+                  elevation: 12,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30),
                   ),
-                ],
-              ),
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.transparent,
-                  shadowColor: Colors.transparent,
-                  shape: const StadiumBorder(),
-                ),
-                onPressed: _isLoading ? null : _handleResetPassword,
-                child: _isLoading
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.4,
-                          color: Colors.white,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 30, 24, 22),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Icon(
+                          _codeRequested
+                              ? Icons.mark_email_read_outlined
+                              : Icons.lock_reset_rounded,
+                          size: 46,
+                          color: kPri,
                         ),
-                      )
-                    : const Text(
-                        'ÐÐ£Ð£Ð¦ Ò®Ð“ Ð¨Ð˜ÐÐ­Ð§Ð›ЭХ',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Center(
-              child: TextButton(
-                onPressed: _isLoading
-                    ? null
-                    : () {
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const SchoolLoginScreen(),
+                        const SizedBox(height: 14),
+                        Text(
+                          _codeRequested
+                              ? 'Имэйлээ баталгаажуулна уу'
+                              : 'Нууц үг сэргээх',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: kInk,
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
                           ),
-                        );
-                      },
-                child: const Text(
-                  'ÐÑÐ²Ñ‚Ñ€ÑÑ… Ñ…ÑÑÑÐ³ Ñ€үү Ð±ÑƒÑ†Ð°Ñ…',
-                  style: TextStyle(
-                    color: kPri,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _codeRequested
+                              ? 'Имэйлээр ирсэн 6 оронтой код болон шинэ нууц үгээ оруулна уу.'
+                              : 'Бүртгэлтэй имэйл хаяг руу баталгаажуулах код илгээнэ.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: kAcc,
+                            fontSize: 14,
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        _buildLabel('Бүртгэлтэй имэйл'),
+                        const SizedBox(height: 8),
+                        _buildTextField(
+                          controller: _emailController,
+                          hintText: 'name@example.com',
+                          icon: Icons.email_outlined,
+                          keyboardType: TextInputType.emailAddress,
+                          enabled: !_codeRequested,
+                        ),
+                        if (_codeRequested) ...[
+                          const SizedBox(height: 18),
+                          _buildLabel('Баталгаажуулах код'),
+                          const SizedBox(height: 8),
+                          _buildTextField(
+                            controller: _codeController,
+                            hintText: '6 оронтой код',
+                            icon: Icons.password_rounded,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(6),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          _buildLabel('Шинэ нууц үг'),
+                          const SizedBox(height: 8),
+                          _buildTextField(
+                            controller: _passwordController,
+                            hintText: '8-20 тэмдэгт',
+                            icon: Icons.lock_outline_rounded,
+                            inputFormatters: [
+                              LengthLimitingTextInputFormatter(20),
+                            ],
+                            isPassword: true,
+                            obscureText: _obscurePassword,
+                            onTogglePassword: () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          PasswordRequirements(
+                            controller: _passwordController,
+                            activeColor: kPri,
+                            textColor: kInk,
+                            mutedColor: kAcc,
+                          ),
+                          const SizedBox(height: 18),
+                          _buildLabel('Шинэ нууц үгээ давтах'),
+                          const SizedBox(height: 8),
+                          _buildTextField(
+                            controller: _confirmPasswordController,
+                            hintText: 'Шинэ нууц үгээ дахин оруулна уу',
+                            icon: Icons.lock_outline_rounded,
+                            inputFormatters: [
+                              LengthLimitingTextInputFormatter(20),
+                            ],
+                            isPassword: true,
+                            obscureText: _obscureConfirmPassword,
+                            onTogglePassword: () => setState(
+                              () => _obscureConfirmPassword =
+                                  !_obscureConfirmPassword,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 22),
+                        SizedBox(
+                          height: 50,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: kPri,
+                              foregroundColor: Colors.white,
+                              shape: const StadiumBorder(),
+                            ),
+                            onPressed: _isLoading
+                                ? null
+                                : _codeRequested
+                                    ? _resetPassword
+                                    : _requestCode,
+                            child: _isLoading
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.4,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(
+                                    _codeRequested
+                                        ? 'НУУЦ ҮГ ШИНЭЧЛЭХ'
+                                        : 'КОД ИЛГЭЭХ',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.6,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        if (_codeRequested)
+                          TextButton(
+                            onPressed: _isLoading ? null : _requestCode,
+                            child: const Text('Код дахин илгээх'),
+                          ),
+                        TextButton(
+                          onPressed: _isLoading
+                              ? null
+                              : _codeRequested
+                                  ? _changeEmail
+                                  : () => Navigator.pushReplacement(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              const SchoolLoginScreen(),
+                                        ),
+                                      ),
+                          child: Text(
+                            _codeRequested
+                                ? 'Имэйл хаяг солих'
+                                : 'Нэвтрэх хэсэг рүү буцах',
+                            style: const TextStyle(
+                              color: kPri,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -375,7 +331,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       style: const TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w600,
-        color: darkText,
+        color: kInk,
       ),
     );
   }
@@ -385,24 +341,22 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     required String hintText,
     required IconData icon,
     TextInputType keyboardType = TextInputType.text,
-    TextInputAction? textInputAction,
     List<TextInputFormatter>? inputFormatters,
-    ValueChanged<String>? onSubmitted,
+    bool enabled = true,
     bool isPassword = false,
     bool obscureText = false,
     VoidCallback? onTogglePassword,
   }) {
     return TextField(
       controller: controller,
+      enabled: enabled,
       obscureText: obscureText,
       keyboardType: keyboardType,
-      textInputAction: textInputAction,
       inputFormatters: inputFormatters,
-      onSubmitted: onSubmitted,
-      style: const TextStyle(fontSize: 13.5, color: darkText),
+      style: const TextStyle(fontSize: 14, color: kInk),
       decoration: InputDecoration(
         filled: true,
-        fillColor: inputFillColor,
+        fillColor: kSoft,
         hintText: hintText,
         hintStyle: const TextStyle(color: kAcc, fontSize: 13),
         prefixIcon: Icon(icon, color: kPri, size: 20),
@@ -429,6 +383,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
           borderSide: const BorderSide(color: kPri, width: 1.4),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide(color: kAcc.withValues(alpha: 0.18)),
         ),
       ),
     );

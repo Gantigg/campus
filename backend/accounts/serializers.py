@@ -203,6 +203,33 @@ class LoginSerializer(TokenObtainPairSerializer):
         }
 
 
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    code = serializers.RegexField(r'^\d{6}$')
+    new_password = serializers.CharField(
+        min_length=8,
+        max_length=20,
+        trim_whitespace=False,
+        write_only=True,
+    )
+    confirm_password = serializers.CharField(
+        max_length=20,
+        trim_whitespace=False,
+        write_only=True,
+    )
+
+    def validate(self, attrs):
+        if attrs['new_password'] != attrs['confirm_password']:
+            raise serializers.ValidationError(
+                {'confirm_password': 'Нууц үг таарахгүй байна.'}
+            )
+        return attrs
+
+
 class UserProfileSerializer(serializers.ModelSerializer):
     student_code = serializers.SerializerMethodField()
     phone_number = serializers.SerializerMethodField()

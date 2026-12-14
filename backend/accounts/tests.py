@@ -1,3 +1,4 @@
+import hashlib
 from io import BytesIO
 import smtplib
 from tempfile import TemporaryDirectory
@@ -6,21 +7,30 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 from unittest.mock import MagicMock, patch
 from PIL import Image
 
-from .models import EmailVerification, StudentProfile, TuitionBalance
+from .models import (
+    EmailVerification,
+    PasswordReset,
+    StudentProfile,
+    TuitionBalance,
+)
 from .school_info import answer_school_question
 
 
 @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 class StudentAuthApiTests(APITestCase):
     def setUp(self):
+        cache.clear()
         self.register_url = '/api/auth/register/'
         self.login_url = '/api/auth/login/'
         self.me_url = '/api/auth/me/'
+        self.password_reset_request_url = '/api/auth/password-reset/request/'
+        self.password_reset_confirm_url = '/api/auth/password-reset/confirm/'
         self.registration_data = {
             'last_name': 'Бат',
             'first_name': 'Оюутан',
@@ -32,6 +42,135 @@ class StudentAuthApiTests(APITestCase):
             'password': 'SafeCampus!2401',
             'confirm_password': 'SafeCampus!2401',
         }
+
+    def create_active_user(self):
+        user = get_user_model().objects.create_user(
+            username='IS24D001',
+            email='student@example.com',
+            password='SafeCampus!2401',
+            is_active=True,
+        )
+        StudentProfile.objects.create(
+            user=user,
+            student_code='IS24D001',
+            phone_number='99112233',
+        )
+        return user
+
+    @patch('accounts.views.send_mail')
+    @patch('accounts.views.secrets.randbelow', return_value=123456)
+    def test_password_reset_request_emails_hashed_expiring_code(
+        self,
+        random_code,
+        send_mail_mock,
+    ):
+        self.create_active_user()
+
+        response = self.client.post(
+            self.password_reset_request_url,
+            {'email': 'STUDENT@EXAMPLE.COM'},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        reset = PasswordReset.objects.get(user__username='IS24D001')
+        self.assertEqual(
+            reset.code_hash,
+            hashlib.sha256(b'123456').hexdigest(),
+        )
+        self.assertGreater(reset.expires_at, timezone.now())
+        self.assertIn('123456', send_mail_mock.call_args.kwargs['message'])
+        self.assertEqual(
+            send_mail_mock.call_args.kwargs['recipient_list'],
+            ['student@example.com'],
+        )
+
+    @patch('accounts.views.send_mail')
+    @patch('accounts.views.secrets.randbelow', return_value=654321)
+    def test_password_reset_confirm_changes_password_and_consumes_code(
+        self,
+        random_code,
+        send_mail_mock,
+    ):
+        user = self.create_active_user()
+        self.client.post(
+            self.password_reset_request_url,
+            {'email': user.email},
+            format='json',
+        )
+
+        response = self.client.post(
+            self.password_reset_confirm_url,
+            {
+                'email': user.email,
+                'code': '654321',
+                'new_password': 'NewSafe!2402',
+                'confirm_password': 'NewSafe!2402',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password('NewSafe!2402'))
+        self.assertFalse(PasswordReset.objects.filter(user=user).exists())
+
+    @patch('accounts.views.send_mail')
+    @patch('accounts.views.secrets.randbelow', return_value=123456)
+    def test_password_reset_rejects_wrong_code_after_five_attempts(
+        self,
+        random_code,
+        send_mail_mock,
+    ):
+        user = self.create_active_user()
+        self.client.post(
+            self.password_reset_request_url,
+            {'email': user.email},
+            format='json',
+        )
+
+        for attempt in range(5):
+            with self.subTest(attempt=attempt + 1):
+                response = self.client.post(
+                    self.password_reset_confirm_url,
+                    {
+                        'email': user.email,
+                        'code': '000000',
+                        'new_password': 'NewSafe!2402',
+                        'confirm_password': 'NewSafe!2402',
+                    },
+                    format='json',
+                )
+                self.assertEqual(
+                    response.status_code,
+                    status.HTTP_400_BAD_REQUEST,
+                )
+
+        locked_response = self.client.post(
+            self.password_reset_confirm_url,
+            {
+                'email': user.email,
+                'code': '123456',
+                'new_password': 'NewSafe!2402',
+                'confirm_password': 'NewSafe!2402',
+            },
+            format='json',
+        )
+        self.assertEqual(
+            locked_response.status_code,
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+    def test_password_reset_request_does_not_reveal_unknown_emails(self):
+        response = self.client.post(
+            self.password_reset_request_url,
+            {'email': 'unknown@example.com'},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn('detail', response.data)
+        self.assertFalse(PasswordReset.objects.exists())
 
     def activate_registered_user(self, student_code):
         user = get_user_model().objects.get(username=student_code)
