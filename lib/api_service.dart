@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class ApiException implements Exception {
@@ -16,7 +16,7 @@ class ApiService {
   static const _configuredBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
   );
-  static const _timeout = Duration(seconds: 20);
+  static const _timeout = Duration(seconds: 90);
   final http.Client _client;
   String? _accessToken;
   String? _refreshToken;
@@ -25,10 +25,7 @@ class ApiService {
 
   String get _baseUrl {
     if (_configuredBaseUrl.isNotEmpty) return _configuredBaseUrl;
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8000/api';
-    }
-    return 'http://127.0.0.1:8000/api';
+    return 'https://campus-hub-api-unpm.onrender.com/api';
   }
 
   Uri _endpoint(String path, [Map<String, String>? query]) {

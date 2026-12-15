@@ -18,10 +18,15 @@ Flutter болон Python суулгасан байна.
 2. Өөр terminal дээр Flutter-ийг асаана:
    ```powershell
    flutter pub get
-   flutter run -d chrome
+   flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000/api
    ```
-   Android emulator-ийн API хаягийг код автоматаар `10.0.2.2:8000` болгоно.
-3. Өөр компьютер/утаснаас холбохдоо Flutter-ийг `--dart-define=API_BASE_URL=http://<backend-ийн-LAN-IP>:8000/api`-тай ажиллуулж, Django-ийн `ALLOWED_HOSTS` орчинд backend-ийн IP-г нэмнэ.
+   Android emulator-аас локал backend ашиглахдаа `http://10.0.2.2:8000/api` хаягийг `API_BASE_URL`-д өгнө.
+3. Бодит Android утсан дээр Render backend-ийг ашиглахдаа:
+   ```powershell
+   flutter run --dart-define=API_BASE_URL=https://campus-hub-api-unpm.onrender.com/api
+   flutter build apk --release --dart-define=API_BASE_URL=https://campus-hub-api-unpm.onrender.com/api
+   ```
+   Гарсан APK-г утсандаа суулгана. Render-ийн backend URL өөр бол дээрх хаягийг өөрийн API service-ийн URL-аар солино. Бодит утаснаас локал backend рүү холбохдоо PC-ийн LAN IP-г ашиглан, Django-ийн `ALLOWED_HOSTS` орчинд нэмнэ.
 4. iOS: `ios/Runner/Info.plist` дотор `NSPhotoLibraryUsageDescription` байна.
 
 ## Render дээр үнэгүй туршиж байрлуулах
@@ -30,7 +35,7 @@ Flutter болон Python суулгасан байна.
 
 Үнэгүй үйлчилгээний өгөгдөл хадгалалт:
 
-- Render Free web service 15 минут хүсэлтгүй үед унтарч, дараагийн хүсэлт дээр дахин асахад ойролцоогоор нэг минут зарцуулж болно.
+- Render Free web service 15 минут хүсэлтгүй үед унтарч, дараагийн хүсэлт дээр дахин асахад ойролцоогоор нэг минут зарцуулж болно. Апп серверийн cold start-д 90 секунд хүртэл хүлээнэ.
 - Render Free Postgres 30 хоногийн дараа дуусдаг тул энэ тохиргоо гаднын Neon Free Postgres ашиглана. Neon-оос PostgreSQL connection string авч Render Blueprint-ийн `DATABASE_URL` хувьсагчид оруулна.
 - Render Free service-ийн локал диск түр байдаг тул зураг хадгалахад Cloudinary Free ашиглана. Cloudinary-ийн `CLOUDINARY_URL`-ийг Render-ийн тохиргоонд оруулна.
 - Бүртгэлийн баталгаажуулах имэйлд Brevo API ашиглана. Өөрийн domain байхгүй байсан ч Brevo-д sender email-ээ нэмээд тухайн хаяг руу ирсэн баталгаажуулах кодоор баталгаажуулж болно. Sender domain-ээ DNS-ээр баталгаажуулаагүй үед хүргэлтэд анхааруулга гарч болзошгүй. Brevo API түлхүүр (`BREVO_API_KEY`) болон баталгаажуулсан sender хаяг (`DEFAULT_FROM_EMAIL`)-ийг Render-ийн нууц environment variables-д оруулна. API түлхүүрийг GitHub-д бүү commit хий.

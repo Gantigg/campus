@@ -1661,7 +1661,19 @@ void addItemSheet(BuildContext context) {
                   ),
                 ),
                 onPressed: () async {
-                  if (titleController.text.trim().isEmpty || app.me == null) {
+                  if (saving) return;
+                  if (titleController.text.trim().isEmpty) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      const SnackBar(content: Text('Зарын нэрээ оруулна уу.')),
+                    );
+                    return;
+                  }
+                  if (app.me == null) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      const SnackBar(
+                        content: Text('Зар нэмэхийн тулд эхлээд нэвтэрнэ үү.'),
+                      ),
+                    );
                     return;
                   }
                   try {

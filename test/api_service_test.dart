@@ -66,6 +66,7 @@ void main() {
     );
 
     final body = jsonDecode(request.body) as Map<String, dynamic>;
+    expect(request.url.origin, 'https://campus-hub-api-unpm.onrender.com');
     expect(request.url.path, endsWith('/api/auth/register/'));
     expect(body['student_code'], 'STU24001');
     expect(body['phone_number'], '99112233');
