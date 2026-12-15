@@ -168,7 +168,11 @@ EMAIL_BACKEND = os.environ.get(
     "EMAIL_BACKEND",
     "django.core.mail.backends.smtp.EmailBackend",
 )
-BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
+# Accept the previous misspelling while the Render environment is corrected.
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY") or os.environ.get(
+    "BRAVO_API_KEY",
+    "",
+)
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
 if BREVO_API_KEY:
     EMAIL_BACKEND = "anymail.backends.brevo.EmailBackend"
