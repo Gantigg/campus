@@ -1,9 +1,11 @@
 from io import BytesIO
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
-from django.test import override_settings
-from django.core.files.uploadedfile import SimpleUploadedFile
+from cloudinary.exceptions import Error as CloudinaryError
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from PIL import Image
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -128,6 +130,41 @@ class ItemApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         item.refresh_from_db()
         self.assertTrue(item.image)
+
+    def test_cloudinary_failure_returns_a_clear_listing_image_error(self):
+        item = Item.objects.create(
+            title='Зураг upload-ын алдааны тест',
+            owner=self.user,
+            owner_name='Зарын эзэн',
+        )
+        self.client.force_authenticate(user=self.user)
+        image_buffer = BytesIO()
+        Image.new('RGB', (1, 1), color='green').save(
+            image_buffer,
+            format='PNG',
+        )
+
+        with patch(
+            'items.views.ItemSerializer.save',
+            side_effect=CloudinaryError('authentication failed'),
+        ):
+            response = self.client.patch(
+                f'/api/items/{item.pk}/',
+                {
+                    'image': SimpleUploadedFile(
+                        'listing.png',
+                        image_buffer.getvalue(),
+                        content_type='image/png',
+                    ),
+                },
+                format='multipart',
+            )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+        self.assertIn('Cloudinary API эрх', response.data['detail'])
 
     def test_listing_includes_owner_profile_image(self):
         image_buffer = BytesIO()

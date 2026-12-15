@@ -537,9 +537,9 @@ void main() {
         );
       }
       return http.Response(
-        '<!doctype html><html><h1>Server Error</h1></html>',
-        500,
-        headers: {'content-type': 'text/html'},
+        jsonEncode({'detail': 'Cloudinary upload failed: invalid credentials'}),
+        503,
+        headers: {'content-type': 'application/json'},
       );
     });
     final service = ApiService(client: client);
@@ -553,7 +553,7 @@ void main() {
       Uint8List.fromList([1, 2, 3]),
     );
 
-    expect(imageError, contains('HTTP 500'));
+    expect(imageError, contains('Cloudinary upload failed'));
     expect(imageError, isNot(contains('<html>')));
   });
 

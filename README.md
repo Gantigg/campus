@@ -37,7 +37,7 @@ Flutter болон Python суулгасан байна.
 
 - Render Free web service 15 минут хүсэлтгүй үед унтарч, дараагийн хүсэлт дээр дахин асахад ойролцоогоор нэг минут зарцуулж болно. Апп серверийн cold start-д 90 секунд хүртэл хүлээнэ.
 - Render Free Postgres 30 хоногийн дараа дуусдаг тул энэ тохиргоо гаднын Neon Free Postgres ашиглана. Neon-оос PostgreSQL connection string авч Render Blueprint-ийн `DATABASE_URL` хувьсагчид оруулна.
-- Render Free service-ийн локал диск түр байдаг тул зураг хадгалахад Cloudinary Free ашиглана. Cloudinary-ийн `CLOUDINARY_URL`-ийг Render-ийн тохиргоонд оруулна.
+- Render Free service-ийн локал диск түр байдаг тул зураг хадгалахад Cloudinary Free ашиглана. Cloudinary-ийн бүтэн `CLOUDINARY_URL` (`cloudinary://API_KEY:API_SECRET@CLOUD_NAME` хэлбэртэй)-ийг `campus-hub-api` service-ийн Environment-д оруулж deploy хийнэ. Утгыг GitHub-д бүү commit хий.
 - Бүртгэлийн баталгаажуулах имэйлд Brevo API ашиглана. Өөрийн domain байхгүй байсан ч Brevo-д sender email-ээ нэмээд тухайн хаяг руу ирсэн баталгаажуулах кодоор баталгаажуулж болно. Sender domain-ээ DNS-ээр баталгаажуулаагүй үед хүргэлтэд анхааруулга гарч болзошгүй. Brevo API түлхүүр (`BREVO_API_KEY`) болон баталгаажуулсан sender хаяг (`DEFAULT_FROM_EMAIL`)-ийг Render-ийн нууц environment variables-д оруулна. API түлхүүрийг GitHub-д бүү commit хий.
 
 Blueprint тохируулах үед `DATABASE_URL`, `CLOUDINARY_URL`, `BREVO_API_KEY`, `DEFAULT_FROM_EMAIL`-ийг бөглөж, deployment log-д build/start амжилттай болсныг шалгана. Brevo API нь HTTPS ашигладаг тул Render Free-ийн SMTP холболтын хязгаарлалтаас хамаарахгүй. Үнэгүй хувилбар туршилт, жижиг хэрэглээнд зориулагдсан; Render-ийн 15 минутын унтралт, Neon/Cloudinary/Brevo-ийн үнэгүй хэрэглээний хязгаарыг тооцоолно.

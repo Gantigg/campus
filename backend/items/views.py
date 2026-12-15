@@ -1,3 +1,4 @@
+import logging
 
 from django.contrib.auth import get_user_model
 from django.db.models import Prefetch, Q
@@ -15,6 +16,7 @@ from rest_framework.permissions import (
 from rest_framework.response import Response
 
 from accounts.models import StudentProfile
+from config.media_storage import MEDIA_STORAGE_ERRORS, MediaStorageUnavailable
 
 from .models import (
     ChatMessage,
@@ -38,6 +40,7 @@ from .serializers import (
 )
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 
 class IsOwnerOrReadOnly(BasePermission):
@@ -121,6 +124,13 @@ class ItemViewSet(viewsets.ModelViewSet):
             owner=user,
             owner_name=user.get_full_name().strip() or user.username,
         )
+
+    def perform_update(self, serializer):
+        try:
+            serializer.save()
+        except MEDIA_STORAGE_ERRORS as error:
+            logger.exception('Marketplace item image upload failed')
+            raise MediaStorageUnavailable(error) from error
 
     @action(detail=True, methods=['post'])
     def favorite(self, request, pk=None):

@@ -23,6 +23,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from anymail.exceptions import AnymailError
 
+from config.media_storage import MEDIA_STORAGE_ERRORS, MediaStorageUnavailable
 from .models import (
     EmailVerification,
     PasswordReset,
@@ -439,11 +440,15 @@ class MeView(APIView):
 
         if image is not None:
             profile_fields.append('image')
-        with transaction.atomic():
-            if profile_fields:
-                profile.save(update_fields=profile_fields)
-            if user_fields:
-                request.user.save(update_fields=user_fields)
+        try:
+            with transaction.atomic():
+                if profile_fields:
+                    profile.save(update_fields=profile_fields)
+                if user_fields:
+                    request.user.save(update_fields=user_fields)
+        except MEDIA_STORAGE_ERRORS as error:
+            logger.exception('Student profile image upload failed')
+            raise MediaStorageUnavailable(error) from error
         serializer = UserProfileSerializer(
             request.user,
             context={'request': request},

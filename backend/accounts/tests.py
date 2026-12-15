@@ -2,7 +2,9 @@ import hashlib
 from io import BytesIO
 import smtplib
 from tempfile import TemporaryDirectory
+from unittest.mock import MagicMock, patch
 
+from cloudinary.exceptions import Error as CloudinaryError
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -10,7 +12,6 @@ from django.test import override_settings
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
-from unittest.mock import MagicMock, patch
 from PIL import Image
 
 from .models import (
@@ -671,6 +672,43 @@ class StudentAuthApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertTrue(StudentProfile.objects.get(user=user).image)
         self.assertIn('/media/profiles/', response.data['image'])
+
+    def test_cloudinary_failure_returns_a_clear_profile_image_error(self):
+        user = self.create_active_user()
+        image_buffer = BytesIO()
+        Image.new('RGB', (1, 1), color='red').save(image_buffer, format='PNG')
+        self.client.force_authenticate(user=user)
+
+        with patch.dict(
+            'os.environ',
+            {'CLOUDINARY_URL': 'cloudinary://test-key:test-secret@test-cloud'},
+        ):
+            with patch(
+                'accounts.views.StudentProfile.save',
+                side_effect=CloudinaryError(
+                    'invalid test-secret for test-key',
+                ),
+            ):
+                response = self.client.patch(
+                    self.me_url,
+                    {
+                        'image': SimpleUploadedFile(
+                            'profile.png',
+                            image_buffer.getvalue(),
+                            content_type='image/png',
+                        ),
+                    },
+                    format='multipart',
+                )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+        self.assertIn('Cloudinary API эрх', response.data['detail'])
+        self.assertIn('[hidden]', response.data['detail'])
+        self.assertNotIn('test-secret', response.data['detail'])
+        self.assertNotIn('test-key', response.data['detail'])
 
     def test_authenticated_student_can_update_profile_details(self):
         self.client.post(
