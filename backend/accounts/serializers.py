@@ -235,6 +235,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
     phone_number = serializers.SerializerMethodField()
     course = serializers.SerializerMethodField()
     department = serializers.SerializerMethodField()
+    bio = serializers.SerializerMethodField()
     image = serializers.SerializerMethodField()
     role = serializers.SerializerMethodField()
 
@@ -248,6 +249,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'phone_number',
             'course',
             'department',
+            'bio',
             'email',
             'image',
             'role',
@@ -274,6 +276,10 @@ class UserProfileSerializer(serializers.ModelSerializer):
     def get_department(self, user):
         profile = self._profile(user)
         return profile.department if profile else ''
+
+    def get_bio(self, user):
+        profile = self._profile(user)
+        return profile.bio if profile else ''
 
     def get_image(self, user):
         profile = self._profile(user)

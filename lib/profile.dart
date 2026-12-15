@@ -980,6 +980,7 @@ void editProfile(BuildContext context) {
   var year = u.year;
   Uint8List? img = u.img;
   var pickedNewImage = false;
+  var saving = false;
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -1330,35 +1331,55 @@ void editProfile(BuildContext context) {
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  onPressed: () async {
-                    if (pickedNewImage && img != null) {
-                      try {
-                        await app.updateProfileImage(img!);
-                      } on Exception catch (error) {
-                        if (ctx.mounted) {
-                          ScaffoldMessenger.of(ctx).showSnackBar(
-                            SnackBar(content: Text(error.toString())),
-                          );
-                        }
-                        return;
-                      }
-                    }
-                    if (!ctx.mounted) return;
-                    u.name =
-                        name.text.trim().isEmpty ? u.name : name.text.trim();
-                    u.bio = bio.text.trim();
-                    if (u.role == 'student' && selectedFaculty != null) {
-                      final faculty = selectedFaculty == 'Бусад'
-                          ? customFaculty.text.trim()
-                          : selectedFaculty!.trim();
-                      if (faculty.isNotEmpty) u.faculty = faculty;
-                    }
-                    u.year = year;
-                    u.img = img;
-                    app.change();
-                    Navigator.pop(ctx);
-                  },
-                  icon: const Icon(Icons.check_rounded),
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          if (name.text.trim().isEmpty) {
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              const SnackBar(
+                                content: Text('Нэрээ оруулна уу.'),
+                              ),
+                            );
+                            return;
+                          }
+                          setM(() => saving = true);
+                          try {
+                            if (pickedNewImage && img != null) {
+                              await app.updateProfileImage(img!);
+                            }
+                            final department = selectedFaculty == null
+                                ? u.faculty
+                                : selectedFaculty == 'Бусад'
+                                    ? customFaculty.text.trim()
+                                    : selectedFaculty!.trim();
+                            await app.updateProfile(
+                              name: name.text.trim(),
+                              department:
+                                  department.isEmpty ? u.faculty : department,
+                              year: year,
+                              bio: bio.text.trim(),
+                            );
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          } on Exception catch (error) {
+                            if (ctx.mounted) {
+                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                SnackBar(content: Text(error.toString())),
+                              );
+                            }
+                          } finally {
+                            if (ctx.mounted) setM(() => saving = false);
+                          }
+                        },
+                  icon: saving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.check_rounded),
                   label: const Text(
                     'Өөрчлөлтийг хадгалах',
                     style: TextStyle(fontWeight: FontWeight.w700),

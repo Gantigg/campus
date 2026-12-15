@@ -17,7 +17,7 @@ from django.db.models import Q, Value
 from django.db.models.functions import Concat
 from django.utils import timezone
 from rest_framework.permissions import AllowAny, IsAuthenticated
-from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
@@ -392,7 +392,7 @@ class LoginView(TokenObtainPairView):
 
 class MeView(APIView):
     permission_classes = [IsAuthenticated]
-    parser_classes = [MultiPartParser, FormParser]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get(self, request):
         serializer = UserProfileSerializer(
@@ -406,7 +406,44 @@ class MeView(APIView):
         image = request.data.get('image')
         if image is not None:
             profile.image = image
-            profile.save(update_fields=['image'])
+        profile_fields = []
+        for field, max_length in (
+            ('department', 100),
+            ('course', 20),
+            ('bio', 500),
+        ):
+            if field in request.data:
+                value = request.data[field]
+                if not isinstance(value, str) or len(value) > max_length:
+                    raise serializers.ValidationError(
+                        {
+                            field: (
+                                f'{max_length} тэмдэгтээс уртгүй текст '
+                                'оруулна уу.'
+                            )
+                        }
+                    )
+                setattr(profile, field, value.strip())
+                profile_fields.append(field)
+
+        user_fields = []
+        for field in ('first_name', 'last_name'):
+            if field in request.data:
+                value = request.data[field]
+                if not isinstance(value, str) or len(value) > 150:
+                    raise serializers.ValidationError(
+                        {field: '150 тэмдэгтээс уртгүй текст оруулна уу.'}
+                    )
+                setattr(request.user, field, value.strip())
+                user_fields.append(field)
+
+        if image is not None:
+            profile_fields.append('image')
+        with transaction.atomic():
+            if profile_fields:
+                profile.save(update_fields=profile_fields)
+            if user_fields:
+                request.user.save(update_fields=user_fields)
         serializer = UserProfileSerializer(
             request.user,
             context={'request': request},

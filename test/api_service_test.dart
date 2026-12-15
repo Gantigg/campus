@@ -381,6 +381,63 @@ void main() {
     expect(profile['image'], contains('/media/profiles/'));
   });
 
+  test('profile details save through the authenticated endpoint', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.url.path.endsWith('/api/auth/login/')) {
+        return http.Response(
+          jsonEncode({'access': 'access-token', 'refresh': 'refresh-token'}),
+          200,
+        );
+      }
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('/api/auth/me/')) {
+        return http.Response(
+          jsonEncode({'student_code': 'STU24001'}),
+          200,
+        );
+      }
+      if (request.method == 'PATCH' &&
+          request.url.path.endsWith('/api/auth/me/')) {
+        return http.Response(
+          jsonEncode({'bio': 'About me'}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      return http.Response('Not found', 404);
+    });
+    final service = ApiService(client: client);
+    await service.login(
+      studentCode: 'STU24001',
+      password: 'SafeCampus!2401',
+    );
+
+    await service.updateProfile(
+      firstName: 'Оюутан',
+      lastName: 'Шинэ',
+      department: 'Санхүү, банк',
+      course: '3-р курс',
+      bio: 'About me',
+    );
+
+    final request = requests.last;
+    expect(request.method, 'PATCH');
+    expect(request.url.path, endsWith('/api/auth/me/'));
+    expect(request.headers['authorization'], 'Bearer access-token');
+    expect(
+      jsonDecode(request.body),
+      {
+        'first_name': 'Оюутан',
+        'last_name': 'Шинэ',
+        'department': 'Санхүү, банк',
+        'course': '3-р курс',
+        'bio': 'About me',
+      },
+    );
+  });
+
   test('suggestions are fetched and saved through the API', () async {
     final requests = <http.Request>[];
     final client = MockClient((request) async {

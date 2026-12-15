@@ -485,6 +485,31 @@ class ApiService {
     return data;
   }
 
+  Future<Map<String, dynamic>> updateProfile({
+    required String firstName,
+    required String lastName,
+    required String department,
+    required String course,
+    required String bio,
+  }) async {
+    final response = await _authenticatedPatch(
+      _endpoint('auth/me'),
+      {
+        'first_name': firstName,
+        'last_name': lastName,
+        'department': department,
+        'course': course,
+        'bio': bio,
+      },
+    );
+    final data = _decodeResponse(response);
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException(
+          'Профайлын мэдээлэл хадгалсан хариу буруу байна.');
+    }
+    return data;
+  }
+
   Future<Map<String, dynamic>> createItem({
     required String title,
     required String description,

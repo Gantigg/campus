@@ -935,6 +935,43 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updateProfile({
+    required String name,
+    required String department,
+    required int year,
+    required String bio,
+  }) async {
+    final user = me;
+    if (user == null) {
+      throw const ApiException('Профайл засахын тулд нэвтэрнэ үү.');
+    }
+    final nameParts = name.trim().split(RegExp(r'\s+'));
+    final lastName = nameParts.length > 1 ? nameParts.first : '';
+    final firstName =
+        nameParts.length > 1 ? nameParts.skip(1).join(' ') : nameParts.first;
+    final profile = await _api.updateProfile(
+      firstName: firstName,
+      lastName: lastName,
+      department: department,
+      course: '$year-р курс',
+      bio: bio,
+    );
+    final updatedLastName = profile['last_name'] as String? ?? lastName;
+    final updatedFirstName = profile['first_name'] as String? ?? firstName;
+    user
+      ..name = '$updatedLastName $updatedFirstName'.trim()
+      ..faculty = profile['department'] as String? ?? department
+      ..year = int.tryParse(
+            RegExp(r'\d+')
+                    .firstMatch(profile['course'] as String? ?? '')
+                    ?.group(0) ??
+                '',
+          ) ??
+          year
+      ..bio = profile['bio'] as String? ?? bio;
+    notifyListeners();
+  }
+
   Future<Item> createListing({
     required String title,
     required String description,
@@ -1088,6 +1125,7 @@ class AppState extends ChangeNotifier {
       profile['id'] as int?,
     );
     user.imageUrl = profile['image'] as String?;
+    user.bio = profile['bio'] as String? ?? '';
     users[studentCode] = user;
     me = user;
     notifyListeners();

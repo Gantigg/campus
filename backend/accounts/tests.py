@@ -672,6 +672,37 @@ class StudentAuthApiTests(APITestCase):
         self.assertTrue(StudentProfile.objects.get(user=user).image)
         self.assertIn('/media/profiles/', response.data['image'])
 
+    def test_authenticated_student_can_update_profile_details(self):
+        self.client.post(
+            self.register_url,
+            self.registration_data,
+            format='json',
+        )
+        user = get_user_model().objects.get(username='IS24D001')
+        self.client.force_authenticate(user=user)
+
+        response = self.client.patch(
+            self.me_url,
+            {
+                'first_name': 'Оюутан',
+                'last_name': 'Шинэ',
+                'course': '3-р курс',
+                'department': 'Санхүү, банк',
+                'bio': 'Шинэ мэдээлэл',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        user.refresh_from_db()
+        profile = StudentProfile.objects.get(user=user)
+        self.assertEqual(user.first_name, 'Оюутан')
+        self.assertEqual(user.last_name, 'Шинэ')
+        self.assertEqual(profile.course, '3-р курс')
+        self.assertEqual(profile.department, 'Санхүү, банк')
+        self.assertEqual(profile.bio, 'Шинэ мэдээлэл')
+        self.assertEqual(response.data['bio'], 'Шинэ мэдээлэл')
+
     def test_presence_heartbeat_returns_active_student_codes(self):
         self.client.post(
             self.register_url,
