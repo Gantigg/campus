@@ -979,7 +979,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<Item> createListing({
+  Future<({Item item, String? imageError})> createListing({
     required String title,
     required String description,
     required String price,
@@ -1013,12 +1013,20 @@ class AppState extends ChangeNotifier {
       kind: kind.name,
       ownerName: owner.name,
       categoryId: categoryId,
-      image: image,
     );
     final item = _itemFromApi(data);
     items.insert(0, item);
     notifyListeners();
-    return item;
+    final itemId = item.backendId;
+    final imageError = image.isEmpty
+        ? null
+        : itemId == null
+            ? 'Серверээс зарын ID ирсэнгүй.'
+            : await _api.tryUploadItemImage(itemId, image);
+    if (image.isNotEmpty && imageError == null) {
+      item.img = image;
+    }
+    return (item: item, imageError: imageError);
   }
 
   Future<void> deleteListing(Item item) async {
@@ -1738,7 +1746,7 @@ void addItemSheet(BuildContext context) {
                   }
                   try {
                     setM(() => saving = true);
-                    final created = await app.createListing(
+                    final result = await app.createListing(
                       title: titleController.text.trim(),
                       description: descController.text.trim(),
                       price: priceController.text,
@@ -1746,9 +1754,20 @@ void addItemSheet(BuildContext context) {
                       category: selectedCategory,
                       image: img ?? Uint8List(0),
                     );
-                    created.img = img;
-                    created.category = selectedCategory;
-                    if (ctx.mounted) Navigator.pop(ctx);
+                    result.item.category = selectedCategory;
+                    if (ctx.mounted) {
+                      Navigator.pop(ctx);
+                      if (result.imageError != null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Зар хадгалагдлаа. Зураг хадгалагдсангүй: '
+                              '${result.imageError}',
+                            ),
+                          ),
+                        );
+                      }
+                    }
                   } catch (e) {
                     if (ctx.mounted) {
                       setM(() => saving = false);

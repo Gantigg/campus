@@ -528,11 +528,10 @@ class ApiService {
     required String kind,
     required String ownerName,
     required int categoryId,
-    required Uint8List image,
   }) async {
-    final response = await _sendMultipart(() {
-      final request = _authenticatedMultipart('items');
-      request.fields.addAll({
+    final response = await _authenticatedPost(
+      _endpoint('items'),
+      {
         'title': title,
         'description': description,
         'price': price,
@@ -541,19 +540,43 @@ class ApiService {
         'category': '$categoryId',
         'location': '',
         'phone': '',
-      });
-      if (image.isNotEmpty) {
-        request.files.add(
-          http.MultipartFile.fromBytes('image', image, filename: 'listing.jpg'),
-        );
-      }
-      return request;
-    });
+      },
+    );
     final data = _decodeResponse(response);
     if (data is! Map<String, dynamic>) {
       throw const ApiException('Шинэ зарын хариу буруу форматтай байна.');
     }
     return data;
+  }
+
+  Future<String?> tryUploadItemImage(int itemId, Uint8List image) async {
+    try {
+      final response = await _sendMultipart(() {
+        final request = _authenticatedMultipart(
+          'items/$itemId',
+          method: 'PATCH',
+        );
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'image',
+            image,
+            filename: 'listing.jpg',
+          ),
+        );
+        return request;
+      });
+      final data = _decodeResponse(response);
+      if (data is! Map<String, dynamic>) {
+        return 'Зургийн серверийн хариу буруу форматтай байна.';
+      }
+      return null;
+    } on ApiException catch (error) {
+      return error.message;
+    } on TimeoutException {
+      return 'Зураг илгээх хугацаа дууслаа.';
+    } on http.ClientException {
+      return 'Зураг илгээх үед сүлжээний алдаа гарлаа.';
+    }
   }
 
   http.MultipartRequest _authenticatedMultipart(
@@ -652,8 +675,9 @@ class ApiService {
                 caseSensitive: false,
               ).hasMatch(data);
       if (isHtmlError) {
-        throw const ApiException(
-          'Серверт түр хугацаанд алдаа гарлаа. Дараа дахин оролдоно уу.',
+        throw ApiException(
+          'Серверт түр хугацаанд алдаа гарлаа '
+          '(HTTP ${response.statusCode}). Дараа дахин оролдоно уу.',
         );
       }
       if (data is Map<String, dynamic>) {
@@ -693,8 +717,9 @@ class ApiService {
           'Оюутны код, имэйл эсвэл нууц үг буруу байна.',
         );
       }
-      throw const ApiException(
-        'Серверт түр хугацаанд алдаа гарлаа. Дараа дахин оролдоно уу.',
+      throw ApiException(
+        'Серверт түр хугацаанд алдаа гарлаа '
+        '(HTTP ${response.statusCode}). Дараа дахин оролдоно уу.',
       );
     }
     return data;

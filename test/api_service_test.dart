@@ -439,7 +439,7 @@ void main() {
     expect(request.body, contains('filename="profile.jpg"'));
   });
 
-  test('listing without a photo does not upload an empty image file', () async {
+  test('listing is created before its optional image is uploaded', () async {
     final requests = <http.Request>[];
     final client = MockClient((request) async {
       requests.add(request);
@@ -463,6 +463,13 @@ void main() {
           201,
         );
       }
+      if (request.method == 'PATCH' &&
+          request.url.path.endsWith('/api/items/42/')) {
+        return http.Response(
+          jsonEncode({'id': 42, 'image': '/media/items/listing.jpg'}),
+          200,
+        );
+      }
       return http.Response('Not found', 404);
     });
     final service = ApiService(client: client);
@@ -478,16 +485,76 @@ void main() {
       kind: 'sell',
       ownerName: 'Test student',
       categoryId: 1,
-      image: Uint8List(0),
     );
 
-    final request = requests.last;
-    expect(request.method, 'POST');
-    expect(request.url.path, endsWith('/api/items/'));
-    expect(request.headers['authorization'], 'Bearer access-token');
-    expect(request.body, contains('name="title"'));
-    expect(request.body, contains('Test book'));
-    expect(request.body, isNot(contains('filename="listing.jpg"')));
+    final createRequest = requests.lastWhere(
+      (request) => request.method == 'POST' &&
+          request.url.path.endsWith('/api/items/'),
+    );
+    expect(createRequest.method, 'POST');
+    expect(createRequest.url.path, endsWith('/api/items/'));
+    expect(createRequest.headers['authorization'], 'Bearer access-token');
+    expect(
+      jsonDecode(createRequest.body),
+      {
+        'title': 'Test book',
+        'description': 'Good condition',
+        'price': '12000',
+        'kind': 'sell',
+        'owner_name': 'Test student',
+        'category': '1',
+        'location': '',
+        'phone': '',
+      },
+    );
+
+    final imageError = await service.tryUploadItemImage(
+      42,
+      Uint8List.fromList([1, 2, 3]),
+    );
+
+    expect(imageError, isNull);
+    final imageRequest = requests.last;
+    expect(imageRequest.method, 'PATCH');
+    expect(imageRequest.url.path, endsWith('/api/items/42/'));
+    expect(imageRequest.headers['authorization'], 'Bearer access-token');
+    expect(imageRequest.body, contains('filename="listing.jpg"'));
+  });
+
+  test('listing image failure reports the HTTP status', () async {
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/api/auth/login/')) {
+        return http.Response(
+          jsonEncode({'access': 'access-token', 'refresh': 'refresh-token'}),
+          200,
+        );
+      }
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('/api/auth/me/')) {
+        return http.Response(
+          jsonEncode({'student_code': 'STU24001'}),
+          200,
+        );
+      }
+      return http.Response(
+        '<!doctype html><html><h1>Server Error</h1></html>',
+        500,
+        headers: {'content-type': 'text/html'},
+      );
+    });
+    final service = ApiService(client: client);
+    await service.login(
+      studentCode: 'STU24001',
+      password: 'SafeCampus!2401',
+    );
+
+    final imageError = await service.tryUploadItemImage(
+      42,
+      Uint8List.fromList([1, 2, 3]),
+    );
+
+    expect(imageError, contains('HTTP 500'));
+    expect(imageError, isNot(contains('<html>')));
   });
 
   test('suggestions are fetched and saved through the API', () async {
@@ -880,7 +947,8 @@ void main() {
             .having(
               (error) => error.message,
               'message',
-              'Серверт түр хугацаанд алдаа гарлаа. Дараа дахин оролдоно уу.',
+              'Серверт түр хугацаанд алдаа гарлаа '
+                  '(HTTP 500). Дараа дахин оролдоно уу.',
             )
             .having(
               (error) => error.message,

@@ -98,6 +98,37 @@ class ItemApiTests(APITestCase):
         item = Item.objects.get(pk=response.data['id'])
         self.assertTrue(item.image)
 
+    def test_owner_can_upload_listing_image_after_creation(self):
+        item = Item.objects.create(
+            title='Эхлээд зураггүй хадгалсан зар',
+            owner=self.user,
+            owner_name='Зарын эзэн',
+        )
+        self.client.force_authenticate(user=self.user)
+        image_buffer = BytesIO()
+        Image.new('RGB', (1, 1), color='green').save(
+            image_buffer,
+            format='PNG',
+        )
+
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                response = self.client.patch(
+                    f'/api/items/{item.pk}/',
+                    {
+                        'image': SimpleUploadedFile(
+                            'listing.png',
+                            image_buffer.getvalue(),
+                            content_type='image/png',
+                        ),
+                    },
+                    format='multipart',
+                )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        item.refresh_from_db()
+        self.assertTrue(item.image)
+
     def test_listing_includes_owner_profile_image(self):
         image_buffer = BytesIO()
         Image.new('RGB', (1, 1), color='blue').save(image_buffer, format='PNG')
