@@ -491,17 +491,28 @@ class ApiService {
     required String department,
     required String course,
     required String bio,
+    Uint8List? image,
   }) async {
-    final response = await _authenticatedPatch(
-      _endpoint('auth/me'),
-      {
+    final response = await _sendMultipart(() {
+      final request = _authenticatedMultipart('auth/me', method: 'PATCH');
+      request.fields.addAll({
         'first_name': firstName,
         'last_name': lastName,
         'department': department,
         'course': course,
         'bio': bio,
-      },
-    );
+      });
+      if (image != null && image.isNotEmpty) {
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'image',
+            image,
+            filename: 'profile.jpg',
+          ),
+        );
+      }
+      return request;
+    });
     final data = _decodeResponse(response);
     if (data is! Map<String, dynamic>) {
       throw const ApiException(
@@ -531,9 +542,11 @@ class ApiService {
         'location': '',
         'phone': '',
       });
-      request.files.add(
-        http.MultipartFile.fromBytes('image', image, filename: 'listing.jpg'),
-      );
+      if (image.isNotEmpty) {
+        request.files.add(
+          http.MultipartFile.fromBytes('image', image, filename: 'listing.jpg'),
+        );
+      }
       return request;
     });
     final data = _decodeResponse(response);

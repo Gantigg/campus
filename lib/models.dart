@@ -940,6 +940,7 @@ class AppState extends ChangeNotifier {
     required String department,
     required int year,
     required String bio,
+    Uint8List? image,
   }) async {
     final user = me;
     if (user == null) {
@@ -955,6 +956,7 @@ class AppState extends ChangeNotifier {
       department: department,
       course: '$year-р курс',
       bio: bio,
+      image: image,
     );
     final updatedLastName = profile['last_name'] as String? ?? lastName;
     final updatedFirstName = profile['first_name'] as String? ?? firstName;
@@ -969,6 +971,11 @@ class AppState extends ChangeNotifier {
           ) ??
           year
       ..bio = profile['bio'] as String? ?? bio;
+    if (image != null) {
+      user
+        ..img = image
+        ..imageUrl = profile['image'] as String?;
+    }
     notifyListeners();
   }
 
@@ -985,9 +992,14 @@ class AppState extends ChangeNotifier {
       throw const ApiException('Зар нэмэхийн тулд нэвтэрнэ үү.');
     }
     if (_categoryIds.isEmpty) await _loadCategoryIds();
-    final categoryId = _categoryIds[category.label];
+    final backendCategoryName = switch (category) {
+      ItemCategory.electronics => 'Электроник',
+      ItemCategory.accessories => 'Бусад',
+      _ => category.label,
+    };
+    final categoryId = _categoryIds[backendCategoryName];
     if (categoryId == null) {
-      throw ApiException('Backend-д "${category.label}" ангилал олдсонгүй.');
+      throw ApiException('Backend-д "$backendCategoryName" ангилал олдсонгүй.');
     }
 
     final normalizedPrice =
@@ -1472,25 +1484,35 @@ void addItemSheet(BuildContext context) {
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setM) => Container(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          24,
-          24,
-          MediaQuery.of(ctx).viewInsets.bottom + 24,
-        ),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          boxShadow: [
-            BoxShadow(color: Colors.black12, blurRadius: 20, spreadRadius: 5),
-          ],
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+      builder: (ctx, setM) => SafeArea(
+        top: false,
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.9,
+          ),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            20,
+            20,
+            MediaQuery.viewInsetsOf(ctx).bottom + 16,
+          ),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black12,
+                blurRadius: 20,
+                spreadRadius: 5,
+              ),
+            ],
+          ),
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               Center(
                 child: Container(
                   width: 40,
@@ -1728,8 +1750,8 @@ void addItemSheet(BuildContext context) {
                     created.category = selectedCategory;
                     if (ctx.mounted) Navigator.pop(ctx);
                   } catch (e) {
-                    setM(() => saving = false);
                     if (ctx.mounted) {
+                      setM(() => saving = false);
                       ScaffoldMessenger.of(ctx)
                           .showSnackBar(SnackBar(content: Text('Алдаа: $e')));
                     }
@@ -1757,6 +1779,7 @@ void addItemSheet(BuildContext context) {
           ),
         ),
       ),
+    ),
     ),
   );
 }

@@ -1042,34 +1042,37 @@ void editProfile(BuildContext context) {
           }
         }
 
-        return Container(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(ctx).size.height * 0.84,
-          ),
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom +
-                MediaQuery.of(ctx).padding.bottom +
-                16,
-          ),
-          decoration: BoxDecoration(
-            color: appSurfaceColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x33000000),
-                blurRadius: 28,
-                offset: Offset(0, -8),
-              ),
-            ],
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+        return SafeArea(
+          top: false,
+          child: Container(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.9,
+            ),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              12,
+              20,
+              MediaQuery.viewInsetsOf(ctx).bottom +
+                  MediaQuery.paddingOf(ctx).bottom +
+                  16,
+            ),
+            decoration: BoxDecoration(
+              color: appSurfaceColor,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(30)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x33000000),
+                  blurRadius: 28,
+                  offset: Offset(0, -8),
+                ),
+              ],
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 Center(
                   child: Container(
                     width: 42,
@@ -1344,9 +1347,6 @@ void editProfile(BuildContext context) {
                           }
                           setM(() => saving = true);
                           try {
-                            if (pickedNewImage && img != null) {
-                              await app.updateProfileImage(img!);
-                            }
                             final department = selectedFaculty == null
                                 ? u.faculty
                                 : selectedFaculty == 'Бусад'
@@ -1358,6 +1358,7 @@ void editProfile(BuildContext context) {
                                   department.isEmpty ? u.faculty : department,
                               year: year,
                               bio: bio.text.trim(),
+                              image: pickedNewImage ? img : null,
                             );
                             if (ctx.mounted) Navigator.pop(ctx);
                           } on Exception catch (error) {
@@ -1387,6 +1388,7 @@ void editProfile(BuildContext context) {
                 ),
               ],
             ),
+          ),
           ),
         );
       },

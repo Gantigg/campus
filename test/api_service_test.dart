@@ -15,7 +15,7 @@ void main() {
         return http.Response(
           jsonEncode({'access': 'access-token', 'refresh': 'refresh-token'}),
           200,
-        );
+                );
       }
       if (request.url.path.endsWith('/api/auth/me/')) {
         return http.Response.bytes(
@@ -420,22 +420,74 @@ void main() {
       department: 'Санхүү, банк',
       course: '3-р курс',
       bio: 'About me',
+      image: Uint8List.fromList([1, 2, 3]),
     );
 
     final request = requests.last;
     expect(request.method, 'PATCH');
     expect(request.url.path, endsWith('/api/auth/me/'));
     expect(request.headers['authorization'], 'Bearer access-token');
-    expect(
-      jsonDecode(request.body),
-      {
-        'first_name': 'Оюутан',
-        'last_name': 'Шинэ',
-        'department': 'Санхүү, банк',
-        'course': '3-р курс',
-        'bio': 'About me',
-      },
+    expect(request.body, contains('name="first_name"'));
+    expect(request.body, contains('Оюутан'));
+    expect(request.body, contains('name="last_name"'));
+    expect(request.body, contains('name="department"'));
+    expect(request.body, contains('Санхүү, банк'));
+    expect(request.body, contains('name="course"'));
+    expect(request.body, contains('3-р курс'));
+    expect(request.body, contains('name="bio"'));
+    expect(request.body, contains('About me'));
+    expect(request.body, contains('filename="profile.jpg"'));
+  });
+
+  test('listing without a photo does not upload an empty image file', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.url.path.endsWith('/api/auth/login/')) {
+        return http.Response(
+          jsonEncode({'access': 'access-token', 'refresh': 'refresh-token'}),
+          200,
     );
+      }
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('/api/auth/me/')) {
+        return http.Response(
+          jsonEncode({'student_code': 'STU24001'}),
+          200,
+        );
+      }
+      if (request.method == 'POST' &&
+          request.url.path.endsWith('/api/items/')) {
+        return http.Response(
+          jsonEncode({'id': 42, 'title': 'Test book'}),
+          201,
+        );
+      }
+      return http.Response('Not found', 404);
+    });
+    final service = ApiService(client: client);
+    await service.login(
+      studentCode: 'STU24001',
+      password: 'SafeCampus!2401',
+    );
+
+    await service.createItem(
+      title: 'Test book',
+      description: 'Good condition',
+      price: '12000',
+      kind: 'sell',
+      ownerName: 'Test student',
+      categoryId: 1,
+      image: Uint8List(0),
+    );
+
+    final request = requests.last;
+    expect(request.method, 'POST');
+    expect(request.url.path, endsWith('/api/items/'));
+    expect(request.headers['authorization'], 'Bearer access-token');
+    expect(request.body, contains('name="title"'));
+    expect(request.body, contains('Test book'));
+    expect(request.body, isNot(contains('filename="listing.jpg"')));
   });
 
   test('suggestions are fetched and saved through the API', () async {
